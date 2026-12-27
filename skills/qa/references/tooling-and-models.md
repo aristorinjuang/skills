@@ -81,7 +81,7 @@ Before UI execution, verify the executor can actually see:
 
 Ask and record (stage 3):
 
-- **Target-side spend cap** — max paid product operations (LLM generations, images, speech minutes, sandbox payment authorizations, SMS) for the run, per category if the planner distinguishes them. No cap recorded = no paid target calls allowed; cases needing spend are re-planned or cut with the user.
+- **Target-side spend cap** — max paid *provider* operations (LLM generations, images, speech minutes, SMS sends) for the run, per category if the planner distinguishes them. Payment flows are **not** covered by a cap: they run only against sandbox/test-mode providers with fake funds and non-settling execution — never a live provider, real card, or settling charge — and a case needing real money movement is out of scope (stop for the user). No cap recorded = no paid provider calls allowed; cases needing spend are re-planned or cut with the user.
 - **Agent budget shape** — planner (1 call) + executor batches. The plan estimates batches; if the host exposes per-call caps, agree a ceiling here too.
 
 The executor checks the spend ledger before every paid call (`references/execution.md` §6). Caps exhausted → `NOT RUN (budget)`, reported honestly.

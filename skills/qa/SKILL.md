@@ -67,7 +67,7 @@ Stages 1–4 and the go/no-go checklist are never skipped; on resume they are re
 - Close the scope gate: authorization, test type and focus, in/out scope, forbidden actions, stop conditions, test window, and data handling.
 - Choose **local dedicated** or **staging**. Refuse production. Run `scripts/env-guard.sh` (with `--strict` on staging) and review its masked output — the judged env file, FAILs, and any WARN needing explicit acknowledgement — with the user before planning.
 - Locally, confirm a dedicated test database/infrastructure or stop. On staging, collect base URLs, front-end URLs/devices, persona identities, sandbox status, and operational owner.
-- Prepare the safety net: dedicated DB/data namespace, mail catcher where e-mail matters, seeded peer/victim data, fixtures, cleanup path, and spend caps.
+- Prepare the safety net: dedicated DB/data namespace, mail catcher where e-mail matters, seeded peer/victim data, fixtures, cleanup path, and spend caps (provider-token spend only — payments run sandboxed with fake funds and never settle; real charges are out of scope).
 
 ### 3. Tools & models — `references/tooling-and-models.md`
 

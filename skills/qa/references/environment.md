@@ -55,7 +55,7 @@ Launching locally is allowed only when **all** of these hold. `env-guard.sh --pr
 
 - **Dedicated test database.** A database created for testing: name marked `test`/`qa`/`scratch` (or a `TEST_DATABASE_URL`), on a scratch cluster/port, or a copied/dedicated SQLite file path. The development database, the production database, and any database other people use daily do **not** qualify — even on localhost. If only a shared dev DB exists, stop and ask the user to create/provide a dedicated one (or approve the exact commands to create it).
 - **Separate data namespace.** Distinct data dir, upload/storage bucket prefix, Redis DB/index or key prefix, and non-conflicting ports — so test artefacts never land in shared state.
-- **Safe outbounds.** E-mail to a local catcher (Mailpit or the app's stdout/dev fallback); webhooks/callbacks to a catcher or disabled; payments in sandbox/simulated mode; LLM/provider keys either sandboxed, mocked, or covered by an agreed spend cap.
+- **Safe outbounds.** E-mail to a local catcher (Mailpit or the app's stdout/dev fallback); webhooks/callbacks to a catcher or disabled; payments **only** against a sandbox/simulated provider with fake funds and non-settling execution (test-mode keys/cards) — never a live provider, a real card, or a settling charge, and a case that needs real money movement is out of scope: stop for the user. LLM/provider keys either sandboxed, mocked, or covered by an agreed spend cap (token spend only — a "cap" never authorizes real product charges).
 - **Reversible start.** Migrations/seeds for the dedicated DB only. A pre-run snapshot/dump path is recorded; taking it is fine, **restoring is the user's action**.
 - **Recorded.** Profile, ports, DB mask (host/db name only), stack location, and dump path go into `state.md`.
 
@@ -67,7 +67,7 @@ Ask the user for:
 
 - Base URLs per service/API version, web front-end URL(s), and mobile build/device route.
 - **Test identities per persona** (§6) — provisioned by the user or self-registrable with test mailboxes. Never personal employee/customer accounts.
-- Which third parties are sandboxed (payments, e-mail, SMS, LLM) and the spend caps for anything not sandboxed.
+- Which third parties are sandboxed (payments, e-mail, SMS, LLM) — payments sandboxed/test-mode with fake funds and non-settling execution is a profile requirement, not an option — and the token-spend caps for anything not sandboxed.
 - Who performs operational changes (restarts, restores, seeding) — always the user; the agent requests, waits, and records.
 - Test window, other users of the environment, rate ceiling, and whom to call if something breaks.
 - Log/metric access if the plan should assert on side effects (audit lines, job states).
@@ -80,15 +80,15 @@ Before the first executing batch:
 - Seeded peer/victim data per persona where cross-user cases need it — created through the API/UI or by the user's approved setup, never by executor SQL writes.
 - Fixtures named in cases exist (uploads, audio/image files, payment fixtures, mobile test builds/devices).
 - Cleanup path per writable case is known (delete via API/UI as the owning persona).
-- Spend caps recorded (`state.md`) with a ledger file ready under the run directory.
+- Spend caps recorded (`state.md` — LLM/provider token spend only; payments run sandboxed with fake funds and never settle) with a ledger file ready under the run directory.
 
 ## 6. Test identities
 
 - One identity per persona minimum; **two per persona** (actor + peer) wherever a case touches another user's data, invitations, sharing, or isolation.
 - Identity **names only** enter the conversation, cases, and reports: `qa_free_a`, `qa_pro_b`, `qa_admin_a`…
-- Secrets live in a secrets directory outside the repo: `${XDG_RUNTIME_DIR:-/tmp}/qa/<project>/`, created under `umask 077` (directories `0700`, files `0600`), one file per identity (password/token/cookie jar/storage state). Cookie jars and storage-state files are secrets — they never enter evidence (`redact.sh` cannot reliably mask jar formats). On staging, the user drops a credentials file locally (owner-only); the agent loads it into the secrets dir without printing values. After the report is Final, delete the secrets dir and record the deletion.
+- Secrets live in a secrets directory outside the repo: `${XDG_RUNTIME_DIR:-/tmp}/qa/<project>/`, created under `umask 077` (directories `0700`, files `0600`), one file per identity (password/token/cookie jar/storage state). Cookie jars and storage-state files are secrets — they never enter evidence (`redact.sh` cannot reliably mask jar formats). On staging, the user drops a credentials file locally (owner-only); the agent copies it into the secrets dir **file-to-file inside a single shell command** (`cp`/`install`) — values are never read into a tool call, printed, echoed, or returned as command output, and the agent never `cat`s it to inspect contents (paths and identity names only, always). After the report is Final, delete the secrets dir and record the deletion.
 - Personas are the Product Model's ladder (anonymous has no identity). If a persona cannot be provisioned, its cases become `NOT RUN (environment)` — recorded, not silently dropped.
-- Locally, identities are created through the app's own flows (registration, catcher-read OTPs/links) or a user-run seed. Tokens move from responses into files inside shell commands; never echoed, never pasted into chat or reports.
+- Locally, identities are created through the app's own flows (registration, catcher-read OTPs/links) or a user-run seed. Tokens move from responses into files inside shell commands (response redirected to a file in the same command, e.g. `curl -o`, `jq` redirect) — never read back into a tool call, never echoed, never pasted into chat or reports.
 
 ## 7. Front-end access prerequisites
 

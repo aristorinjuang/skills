@@ -70,7 +70,7 @@ fi
 # .agents/skills (or .claude/skills), the current directory's, and finally
 # the global ~/.agents/skills (or ~/.claude/skills). A repo root passed
 # explicitly is adjusted to its skills/ subfolder below.
-has_commands() { [ -f "$1/pentest/commands/pentest.md" ] || [ -f "$1/qa/commands/smoke-test.md" ]; }
+has_commands() { [ -f "$1/pentest/commands/pentest.md" ] || [ -f "$1/qa/commands/smoke-test.md" ] || [ -f "$1/ddd/commands/ddd-extract.md" ]; }
 
 if [ -z "$SKILLS_DIR" ]; then
   CANDIDATES="$SCRIPT_DIR/../skills"
@@ -97,7 +97,8 @@ if [ -f "$SKILLS_DIR/skills/pentest/commands/pentest.md" ] && [ ! -f "$SKILLS_DI
 fi
 
 # source (relative to the skills dir) | destination basename
-PAIRS="pentest/commands/pentest.md pentest.md
+PAIRS="ddd/commands/ddd-extract.md ddd-extract.md
+pentest/commands/pentest.md pentest.md
 qa/commands/smoke-test.md smoke-test.md
 qa/commands/sanity-test.md sanity-test.md
 qa/commands/regression-test.md regression-test.md"

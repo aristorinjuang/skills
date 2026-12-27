@@ -8,7 +8,7 @@ My [Agent Skills](https://agentskills.io/) in one collection repo: **DDD** end-t
 
 | Skill | What it does | Entry points |
 |---|---|---|
-| [`ddd`](skills/ddd/SKILL.md) | Domain-Driven Design end-to-end: decides whether a project warrants DDD at all, then models and implements it; can also recover the as-is domain model from an existing codebase (`extract`) | lifecycle by default; `/ddd extract` on explicit request |
+| [`ddd`](skills/ddd/SKILL.md) | Domain-Driven Design end-to-end: decides whether a project warrants DDD at all, then models and implements it; can also recover the as-is domain model from an existing codebase (`extract`) | lifecycle by default; `/ddd extract` (or `/ddd-extract` in OpenCode) on explicit request |
 | [`go`](skills/go/SKILL.md) | Install/switch Go versions and write, test, benchmark, and modernize Go in house style (file-layout contract, embedding OOP, sentinel errors, table-driven Testify tests, version-gated modern Go) | install / tools / new project / code (default) / tests / modernize |
 | [`pentest`](skills/pentest/SKILL.md) | OWASP Top 10 (2025) penetration test of an API end-to-end — business first, user-tier ladder, tracked report with hardening reminders; never production | `/pentest` in OpenCode, or "run the pentest" |
 | [`qa`](skills/qa/SKILL.md) | Smoke, sanity, and regression QA end-to-end on a testing environment: prerequisites and models first, planner/executor subagents, API + UI checks as named personas; never production | `/smoke-test`, `/sanity-test`, `/regression-test` in OpenCode, or plain words |
@@ -43,9 +43,9 @@ claude plugin install aristorinjuang-skills@aristorinjuang
 
 Also usable as a plugin marketplace by Codex and Copilot (`.claude-plugin/marketplace.json`); the `skills` CLI reads `.claude-plugin/plugin.json` too.
 
-### OpenCode commands: `/pentest`, `/smoke-test`, `/sanity-test`, `/regression-test`
+### OpenCode commands: `/ddd-extract`, `/pentest`, `/smoke-test`, `/sanity-test`, `/regression-test`
 
-The `pentest` and `qa` skills bundle OpenCode command files, but `npx skills add` installs only skill folders — and OpenCode discovers commands solely in `~/.config/opencode/commands/` (global) and `<project>/.opencode/commands/` (project), never inside a skill folder. So after installing, register the commands one of two ways:
+The `ddd`, `pentest`, and `qa` skills bundle OpenCode command files, but `npx skills add` installs only skill folders — and OpenCode discovers commands solely in `~/.config/opencode/commands/` (global) and `<project>/.opencode/commands/` (project), never inside a skill folder. So after installing, register the commands one of two ways:
 
 **1. The installer script** — from a checkout of this repo; it finds the skills next to itself, in the project's `.agents/skills/`, or globally under `~/.agents/skills/`:
 
@@ -62,11 +62,12 @@ It never clobbers a differing command file without `--force` (identical files ar
 
 ```bash
 mkdir -p <project>/.opencode/commands
+cp <project>/.agents/skills/ddd/commands/ddd-extract.md <project>/.opencode/commands/
 cp <project>/.agents/skills/pentest/commands/pentest.md <project>/.opencode/commands/
 cp <project>/.agents/skills/qa/commands/{smoke-test,sanity-test,regression-test}.md <project>/.opencode/commands/
 ```
 
-For a global install (`npx skills add -g …`), use `~/.agents/skills/…` as the source and `~/.config/opencode/commands/` as the target instead. The command files are copies — re-register them after updating the skills. And if you start by plain words ("run a smoke test"), the `qa`/`pentest` skills themselves offer to copy their command files in (one-line consent, project scope) before continuing. On agents without OpenCode commands, plain words do the same thing.
+For a global install (`npx skills add -g …`), use `~/.agents/skills/…` as the source and `~/.config/opencode/commands/` as the target instead. The command files are copies — re-register them after updating the skills. And if you start by plain words ("run a smoke test"), the `ddd`/`qa`/`pentest` skills themselves offer to copy their command files in (one-line consent, project scope) before continuing. On agents without OpenCode commands, plain words do the same thing.
 
 ## Repository structure
 
@@ -75,7 +76,7 @@ For a global install (`npx skills add -g …`), use `~/.agents/skills/…` as th
 scripts/
   install-commands.sh   copy the OpenCode command files (above)
 skills/
-  ddd/                  SKILL.md · references/ · templates/
+  ddd/                  SKILL.md · commands/ · references/ · templates/
   go/                   SKILL.md · references/ · templates/ · scripts/ · assets/
   pentest/              SKILL.md · commands/ · references/ · scripts/ · templates/ · assets/
   qa/                   SKILL.md · commands/ · references/ · scripts/ · templates/ · assets/
@@ -89,7 +90,7 @@ skills/
 
 **Default lifecycle** — designing a new system or modeling a domain; running Event Storming and carving bounded contexts; deriving microservice boundaries from a context map; designing aggregates, entities, value objects, domain events, repositories; refactoring an existing (anemic) codebase toward DDD; auditing code against a domain model.
 
-**`extract` entry point** (`/ddd extract`) — you inherited a legacy project and must understand it before building; you're a new hire on an unfamiliar system; you want to know whether an existing project is DDD-compatible, and what its contexts are if so. Extraction is **user-directed only** (scanning is expensive): the skill recovers the **as-is** model from code — language detected first, per-language lens loaded — and the default lifecycle then forges the **to-be** model on top of it. Code is a hypothesis source, not ground truth; divergences between code, docs, and practice are recorded as hotspots, never smoothed over.
+**`extract` entry point** (`/ddd extract`; `/ddd-extract` in OpenCode) — you inherited a legacy project and must understand it before building; you're a new hire on an unfamiliar system; you want to know whether an existing project is DDD-compatible, and what its contexts are if so. Extraction is **user-directed only** (scanning is expensive): the skill recovers the **as-is** model from code — language detected first, per-language lens loaded — and the default lifecycle then forges the **to-be** model on top of it. Code is a hypothesis source, not ground truth; divergences between code, docs, and practice are recorded as hotspots, never smoothed over.
 
 The default lifecycle is staged so the worthiness gate is never skipped:
 
@@ -103,6 +104,8 @@ The default lifecycle is staged so the worthiness gate is never skipped:
 ```
 skills/ddd/
   SKILL.md                      workflow + frontmatter (name, description); two entry points
+  commands/
+    ddd-extract.md              the OpenCode /ddd-extract command (extract entry point)
   references/
     assess.md                   detection, the DDD-worthiness gate, audit scorecard
     strategic-design.md         subdomains, bounded contexts, context mapping, event storming
