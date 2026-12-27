@@ -45,7 +45,9 @@ Also usable as a plugin marketplace by Codex and Copilot (`.claude-plugin/market
 
 ### OpenCode commands: `/pentest`, `/smoke-test`, `/sanity-test`, `/regression-test`
 
-The `pentest` and `qa` skills bundle OpenCode command files. From a checkout of this repo (or anywhere these skills are installed), copy them in one go:
+The `pentest` and `qa` skills bundle OpenCode command files, but `npx skills add` installs only skill folders — and OpenCode discovers commands solely in `~/.config/opencode/commands/` (global) and `<project>/.opencode/commands/` (project), never inside a skill folder. So after installing, register the commands one of two ways:
+
+**1. The installer script** — from a checkout of this repo; it finds the skills next to itself, in the project's `.agents/skills/`, or globally under `~/.agents/skills/`:
 
 ```bash
 scripts/install-commands.sh                       # global: ~/.config/opencode/commands/
@@ -54,15 +56,17 @@ scripts/install-commands.sh --project=/path/to/project
 scripts/install-commands.sh --list                # preview the copies, change nothing
 ```
 
-The script finds the skills next to itself (`skills/` in a checkout) or under `~/.agents/skills` after `npx skills add …` (pass `--skills-dir <dir>` to override). The command files are copies — re-run the script after updating the skills. Manually, after a skills.sh install:
+It never clobbers a differing command file without `--force` (identical files are left unchanged; see `--help`), and a partial install (e.g. only the `qa` skill) installs what is present and lists the rest as skipped.
+
+**2. By hand** — for a project install (`npx skills add …` run in the project writes `<project>/.agents/skills/`):
 
 ```bash
-mkdir -p ~/.config/opencode/commands
-cp ~/.agents/skills/pentest/commands/pentest.md ~/.config/opencode/commands/pentest.md
-cp ~/.agents/skills/qa/commands/{smoke-test,sanity-test,regression-test}.md ~/.config/opencode/commands/
+mkdir -p <project>/.opencode/commands
+cp <project>/.agents/skills/pentest/commands/pentest.md <project>/.opencode/commands/
+cp <project>/.agents/skills/qa/commands/{smoke-test,sanity-test,regression-test}.md <project>/.opencode/commands/
 ```
 
-On agents without OpenCode commands, plain words do the same thing ("continue the pentest", "run a smoke test").
+For a global install (`npx skills add -g …`), use `~/.agents/skills/…` as the source and `~/.config/opencode/commands/` as the target instead. The command files are copies — re-register them after updating the skills. And if you start by plain words ("run a smoke test"), the `qa`/`pentest` skills themselves offer to copy their command files in (one-line consent, project scope) before continuing. On agents without OpenCode commands, plain words do the same thing.
 
 ## Repository structure
 

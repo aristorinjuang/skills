@@ -4,33 +4,38 @@
 #
 # Usage:
 #   scripts/install-commands.sh [--project [<dir>] | --project=<dir>]
-#                               [--skills-dir <dir>] [--list|--dry-run]
+#                               [--skills-dir <dir>] [--list|--dry-run] [--force]
 #
 #   --project [<dir>]   install into <dir>/.opencode/commands/ (default dir:
 #                       the current directory) for one project only
 #   --project=<dir>     same, with the directory attached
 #   --skills-dir <dir>  directory containing the skill folders (ddd, go,
-#                       pentest, qa) — e.g. ~/.agents/skills after
-#                       `npx skills add aristorinjuang/skills`, or this repo's
-#                       root (its skills/ subfolder is used)
+#                       pentest, qa) — e.g. <project>/.agents/skills or
+#                       ~/.agents/skills after `npx skills add
+#                       aristorinjuang/skills`, or this repo's root
 #   --list, --dry-run   print the source -> destination mapping, copy nothing
+#   --force             overwrite differing command files (default: refuse;
+#                       identical files are unchanged). Missing skills are
+#                       skipped and listed, so a partial install still works.
 #
 # Without --project the commands go to ~/.config/opencode/commands/
 # ($XDG_CONFIG_HOME/opencode/commands/ when set), i.e. globally.
-# Installed skills are found next to this script (a repo checkout) or under
-# ~/.agents/skills (then ~/.claude/skills). The copies overwrite existing
-# command files, so re-run this after updating the skills.
+# Skills are searched for, in order: next to this script (a repo checkout,
+# including --project pointing at one), <project>/.agents/skills (then
+# .claude/skills), ./.agents/skills (then .claude/skills, ./skills), and
+# ~/.agents/skills (then ~/.claude/skills).
 #
-# Exit codes: 0 = installed (or listed), 1 = a skill/command file is missing,
-# 2 = usage error.
+# Exit codes: 0 = installed (or listed), 1 = no command files found, or a
+# differing file needs --force, 2 = usage error.
 set -u
 
-usage() { sed -n '2,25p' "$0" | sed -e 's/^# \{0,1\}//'; }
+usage() { sed -n '2,29p' "$0" | sed -e 's/^# \{0,1\}//'; }
 
 PROJECT="."
 PROJECT_SET=0
 SKILLS_DIR=""
 LIST=0
+FORCE=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --project)
@@ -46,6 +51,7 @@ while [ $# -gt 0 ]; do
       SKILLS_DIR="$2"; shift 2 ;;
     --skills-dir=*) SKILLS_DIR="${1#--skills-dir=}"; shift ;;
     --list|--dry-run) LIST=1; shift ;;
+    --force) FORCE=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) printf 'install-commands.sh: unknown option: %s\n\n' "$1" >&2; usage >&2; exit 2 ;;
   esac
@@ -53,27 +59,41 @@ done
 
 SCRIPT_DIR="$(CDPATH='' cd -- "$(dirname -- "$0")" 2>/dev/null && pwd || pwd)"
 
-# Locate the skill folders: explicit flag, this checkout, or an installed
-# copy. Accept either the folder holding the skills or the repo root.
-if [ -z "$SKILLS_DIR" ]; then
-  if [ -f "$SCRIPT_DIR/../skills/pentest/commands/pentest.md" ]; then
-    SKILLS_DIR="$SCRIPT_DIR/../skills"
-  elif [ -f "$HOME/.agents/skills/pentest/commands/pentest.md" ]; then
-    SKILLS_DIR="$HOME/.agents/skills"
-  elif [ -f "$HOME/.claude/skills/pentest/commands/pentest.md" ]; then
-    SKILLS_DIR="$HOME/.claude/skills"
-  else
-    SKILLS_DIR="$SCRIPT_DIR/../skills"
-  fi
-fi
-if [ -f "$SKILLS_DIR/skills/pentest/commands/pentest.md" ] && [ ! -f "$SKILLS_DIR/pentest/commands/pentest.md" ]; then
-  SKILLS_DIR="$SKILLS_DIR/skills"
-fi
-
 if [ "$PROJECT_SET" = 1 ]; then
   TARGET="$PROJECT/.opencode/commands"
 else
-  TARGET="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/commands"
+  TARGET="${XDG_CONFIG_HOME:-${HOME:-}/.config}/opencode/commands"
+fi
+
+# Locate the skill folders: explicit flag first; otherwise a repo checkout,
+# then — where `npx skills add` actually installs — a project's
+# .agents/skills (or .claude/skills), the current directory's, and finally
+# the global ~/.agents/skills (or ~/.claude/skills). A repo root passed
+# explicitly is adjusted to its skills/ subfolder below.
+has_commands() { [ -f "$1/pentest/commands/pentest.md" ] || [ -f "$1/qa/commands/smoke-test.md" ]; }
+
+if [ -z "$SKILLS_DIR" ]; then
+  CANDIDATES="$SCRIPT_DIR/../skills"
+  if [ "$PROJECT_SET" = 1 ]; then
+    CANDIDATES="$CANDIDATES
+$PROJECT/.agents/skills
+$PROJECT/.claude/skills
+$PROJECT/skills"
+  fi
+  CANDIDATES="$CANDIDATES
+./.agents/skills
+./.claude/skills
+./skills
+${HOME:-}/.agents/skills
+${HOME:-}/.claude/skills"
+  while IFS= read -r cand; do
+    [ -n "$cand" ] || continue
+    if has_commands "$cand"; then SKILLS_DIR="$cand"; break; fi
+  done < <(printf '%s\n' "$CANDIDATES")
+  [ -n "$SKILLS_DIR" ] || SKILLS_DIR="$SCRIPT_DIR/../skills"
+fi
+if [ -f "$SKILLS_DIR/skills/pentest/commands/pentest.md" ] && [ ! -f "$SKILLS_DIR/pentest/commands/pentest.md" ]; then
+  SKILLS_DIR="$SKILLS_DIR/skills"
 fi
 
 # source (relative to the skills dir) | destination basename
@@ -82,39 +102,94 @@ qa/commands/smoke-test.md smoke-test.md
 qa/commands/sanity-test.md sanity-test.md
 qa/commands/regression-test.md regression-test.md"
 
-missing=""
-# Pre-check: refuse to copy anything when a source file is missing.
-missing_count=0
-for src in pentest/commands/pentest.md qa/commands/smoke-test.md qa/commands/sanity-test.md qa/commands/regression-test.md; do
-  if [ ! -f "$SKILLS_DIR/$src" ]; then
-    missing="$missing  $SKILLS_DIR/$src
+# Split the pairs into present (installable) and skipped (the skill carrying
+# that command is not installed under $SKILLS_DIR — a partial install, e.g.
+# only qa, still installs what is there).
+PRESENT=""
+SKIPPED=""
+while IFS=' ' read -r src dst; do
+  [ -n "$src" ] || continue
+  if [ -f "$SKILLS_DIR/$src" ]; then
+    PRESENT="$PRESENT$src $dst
 "
-    missing_count=$((missing_count + 1))
+  else
+    SKIPPED="$SKIPPED$src $dst
+"
   fi
-done
-if [ "$missing_count" -gt 0 ]; then
-  printf 'install-commands.sh: cannot find all command files under %s:\n%s' "$SKILLS_DIR" "$missing" >&2
+done < <(printf '%s\n' "$PAIRS")
+
+if [ -z "$PRESENT" ]; then
+  printf 'install-commands.sh: no command files found under %s:\n' "$SKILLS_DIR" >&2
+  printf '%s' "$SKIPPED" | while IFS=' ' read -r src dst; do
+    [ -n "$src" ] || continue
+    printf '  %s\n' "$SKILLS_DIR/$src" >&2
+  done
   printf 'Install the skills first (npx skills add aristorinjuang/skills),\n' >&2
   printf 'run this from a repo checkout, or pass --skills-dir <dir>.\n' >&2
   exit 1
 fi
+if [ -n "$SKIPPED" ]; then
+  printf 'install-commands.sh: skipped (skill not installed):\n' >&2
+  printf '%s' "$SKIPPED" | while IFS=' ' read -r src dst; do
+    [ -n "$src" ] || continue
+    printf '  %s\n' "$SKILLS_DIR/$src" >&2
+  done
+fi
+
+# Refuse to clobber a differing destination (a hand-edited or team-owned
+# command file) unless --force; identical files are simply left unchanged.
+CONFLICTS=""
+while IFS=' ' read -r src dst; do
+  [ -n "$src" ] || continue
+  if [ -e "$TARGET/$dst" ] && ! cmp -s -- "$SKILLS_DIR/$src" "$TARGET/$dst"; then
+    CONFLICTS="$CONFLICTS$TARGET/$dst
+"
+  fi
+done < <(printf '%s\n' "$PRESENT")
 
 if [ "$LIST" = 1 ]; then
-  printf '%s\n' "$PAIRS" | while IFS=' ' read -r src dst; do
+  printf '%s\n' "$PRESENT" | while IFS=' ' read -r src dst; do
     [ -n "$src" ] || continue
-    printf '%s -> %s\n' "$SKILLS_DIR/$src" "$TARGET/$dst"
+    note=""
+    if [ -e "$TARGET/$dst" ]; then
+      if cmp -s -- "$SKILLS_DIR/$src" "$TARGET/$dst"; then
+        note=" (identical — unchanged)"
+      else
+        note=" (differs — needs --force)"
+      fi
+    fi
+    printf '%s -> %s%s\n' "$SKILLS_DIR/$src" "$TARGET/$dst" "$note"
   done
+  if [ -n "$SKIPPED" ]; then
+    printf '\nskipped (not installed):\n'
+    printf '%s' "$SKIPPED" | while IFS=' ' read -r src dst; do
+      [ -n "$src" ] || continue
+      printf '  %s -> %s (missing)\n' "$SKILLS_DIR/$src" "$TARGET/$dst"
+    done
+  fi
   printf '\n(dry run — nothing copied)\n'
   exit 0
 fi
 
+if [ -n "$CONFLICTS" ] && [ "$FORCE" != 1 ]; then
+  printf 'install-commands.sh: refusing to overwrite differing command files:\n%s' "$CONFLICTS" >&2
+  printf 'Re-run with --force to overwrite them.\n' >&2
+  exit 1
+fi
+
 mkdir -p "$TARGET" || exit 1
-count=0
-printf '%s\n' "$PAIRS" | while IFS=' ' read -r src dst; do
+printf '%s\n' "$PRESENT" | while IFS=' ' read -r src dst; do
   [ -n "$src" ] || continue
-  cp -- "$SKILLS_DIR/$src" "$TARGET/$dst" || exit 1
-  printf 'installed %s\n' "$TARGET/$dst"
+  if [ -e "$TARGET/$dst" ] && cmp -s -- "$SKILLS_DIR/$src" "$TARGET/$dst"; then
+    printf 'unchanged %s\n' "$TARGET/$dst"
+  elif [ -e "$TARGET/$dst" ]; then
+    cp -- "$SKILLS_DIR/$src" "$TARGET/$dst" || exit 1
+    printf 'updated %s\n' "$TARGET/$dst"
+  else
+    cp -- "$SKILLS_DIR/$src" "$TARGET/$dst" || exit 1
+    printf 'installed %s\n' "$TARGET/$dst"
+  fi
 done || exit 1
-count=$(printf '%s\n' "$PAIRS" | grep -c .)
+count=$(printf '%s\n' "$PRESENT" | grep -c .)
 printf '\nDone: %s OpenCode commands in %s\n' "$count" "$TARGET"
 printf 'Re-run this script after updating the skills to refresh the copies.\n'
