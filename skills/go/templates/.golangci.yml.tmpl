@@ -1,0 +1,31 @@
+version: "2"
+
+linters:
+  enable:
+    - intrange
+    - usestdlibvars
+    # testpackage: every _test.go must live in the _test package, so private
+    # code cannot be kept alive by in-package tests (the default `unused`
+    # linter then flags private helpers only tests call).
+    - testpackage
+    # dupl: duplicated code fails the lint (production files only — see the
+    # exclusion below; table-driven tests are repetitive by design).
+    - dupl
+  settings:
+    dupl:
+      threshold: 150
+    testpackage:
+      # No exemptions: the defaults skip (export|internal)_test.go files and
+      # allow in-package tests in package main — both contradict the
+      # public-API-only rule. "^$" matches no filename, so nothing is
+      # skipped (an empty string would match everything and disable it).
+      skip-regexp: "^$"
+      # Not []: the config loader ignores an empty list and keeps the
+      # analyzer default ("main"). This value is deliberately not a valid
+      # Go identifier, so it can never match a real package name.
+      allow-packages: ["no-such-package"]
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters:
+          - dupl

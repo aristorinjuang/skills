@@ -1,0 +1,25 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*~
+
+# Agent install artifacts (if the repo is used locally as a project)
+.agents/
+.claude/
+.opencode/
+skills-lock.json
+
+# Built binaries (e.g. a locally built stylecheck in the go skill).
+# Anchored: a bare `stylecheck` pattern would also ignore the go skill's
+# scripts/stylecheck/ source directory at this repo depth.
+bin/
+/skills/go/scripts/stylecheck/stylecheck
+
+# Raw evidence when this repo is itself the tested project
+docs/qa-reports/evidence/
+docs/pentest-reports/evidence/

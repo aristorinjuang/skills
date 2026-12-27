@@ -1,0 +1,31 @@
+package {{.Package}}_test
+
+import (
+	"strconv"
+	"strings"
+	"testing"
+
+	"{{.ModulePath}}"
+)
+
+// BenchmarkValidateWidgetName benchmarks widget-name validation on a
+// typical short name. Guard: unicode-scanning cost on the hot path.
+func BenchmarkValidateWidgetName(b *testing.B) {
+	for b.Loop() {
+		_ = widget.ValidateWidgetName("Quarterly Report Widget")
+	}
+}
+
+// BenchmarkValidateWidgetName_Lengths benchmarks validation across input
+// sizes. Requires b.Loop() (Go 1.24+); on older language versions use
+// for i := 0; i < b.N; i++ instead (see references/benchmarking.md).
+func BenchmarkValidateWidgetName_Lengths(b *testing.B) {
+	for _, size := range []int{1, 64, 120} {
+		name := strings.Repeat("x", size)
+		b.Run(strconv.Itoa(size), func(b *testing.B) {
+			for b.Loop() {
+				_ = widget.ValidateWidgetName(name)
+			}
+		})
+	}
+}

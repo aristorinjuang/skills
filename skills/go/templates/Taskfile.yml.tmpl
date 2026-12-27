@@ -1,0 +1,88 @@
+# Taskfile alternative to the Makefile. Tool versions are pinned here
+# exactly as in templates/Makefile.tmpl — bump deliberately, one at a time.
+version: '3'
+
+vars:
+  GOTOOLCHAIN_VERSION: go1.27.5
+  GOLANGCI_LINT_VERSION: v2.14.0
+  GOVULNCHECK_VERSION: v1.10.0
+  MOCKERY_VERSION: v3.8.1
+  MODERNIZE_VERSION: v0.54.0
+
+tasks:
+  lint:
+    deps: [modernize, stylecheck, test-pkg-check]
+    cmds:
+      - GOTOOLCHAIN={{.GOTOOLCHAIN_VERSION}} go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@{{.GOLANGCI_LINT_VERSION}} run
+
+  # Test placement, both directions: test code lives only in *_test.go
+  # files, every *_test.go declares the _test package, and no
+  # Test/Benchmark/Fuzz/Example entry point sits in a plain .go file
+  # (go test would never run it).
+  test-pkg-check:
+    cmds:
+      - |
+        fail=0
+        for f in $(find . -name '*.go' -not -path './vendor/*' -not -path './testdata/*'); do
+          head -c 2048 "$f" | grep -q 'Code generated.*DO NOT EDIT' && continue
+          pkg=$(grep -m1 '^package ' "$f" | awk '{print $2}')
+          case "$f" in
+            *_test.go)
+              case "$pkg" in
+                *_test) ;;
+                *) echo "in-package test file: $f (package $pkg) — every _test.go must declare the _test package"; fail=1 ;;
+              esac ;;
+            *)
+              case "$pkg" in
+                *_test) echo "external test package in non-test file: $f (package $pkg) — must end in _test.go"; fail=1 ;;
+              esac
+              if grep -Eq '^func (Test|Benchmark|Fuzz|Example)[A-Z0-9_(]' "$f"; then
+                echo "test entry point in non-test file (go test will never run it): $f"; fail=1
+              fi ;;
+          esac
+        done
+        exit $fail
+
+  modernize:
+    cmds:
+      - go run golang.org/x/tools/go/analysis/passes/modernize/cmd/modernize@{{.MODERNIZE_VERSION}} -test ./...
+
+  modernize-apply:
+    cmds:
+      - go fix ./...
+
+  stylecheck:
+    cmds:
+      - |
+        if [ -d tools/stylecheck ]; then
+          cd tools/stylecheck && go run ./cmd/stylecheck ../..
+        else
+          echo "stylecheck: tools/stylecheck not vendored — skipping"
+        fi
+
+  mock:
+    cmds:
+      - GOTOOLCHAIN={{.GOTOOLCHAIN_VERSION}} go run github.com/vektra/mockery/v3@{{.MOCKERY_VERSION}}
+      - go mod tidy
+
+  test:
+    cmds:
+      - go test ./...
+
+  test-race:
+    cmds:
+      - go test ./... -race -cover
+
+  vulncheck:
+    cmds:
+      - GOTOOLCHAIN={{.GOTOOLCHAIN_VERSION}} go run golang.org/x/vuln/cmd/govulncheck@{{.GOVULNCHECK_VERSION}} ./...
+
+  fmt-check:
+    cmds:
+      - test -z "$(gofmt -l .)"
+
+  # Vendoring sync check (only when vendor/ is committed).
+  vendor-check:
+    cmds:
+      - go mod vendor
+      - test -z "$(git status --porcelain -- vendor)"

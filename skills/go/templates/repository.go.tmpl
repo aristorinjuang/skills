@@ -1,0 +1,19 @@
+package {{.Package}}
+
+import (
+	"context"
+)
+
+// Repository persists Widgets. Implementations live in the project's
+// repository layer (wherever the project keeps adapters); the interface is declared
+// here, on the consumer (domain) side.
+type Repository interface {
+	// Create persists a new widget, assigning its ID.
+	Create(ctx context.Context, widget *Widget) error
+	// CountByName returns how many widgets carry the given name.
+	CountByName(ctx context.Context, name string) (int, error)
+	// FindByID returns the widget with the given id, or ErrWidgetNotFound.
+	FindByID(ctx context.Context, id int) (*Widget, error)
+	// List returns every widget, in no guaranteed order.
+	List(ctx context.Context) ([]*Widget, error)
+}

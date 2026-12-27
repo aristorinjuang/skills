@@ -1,0 +1,96 @@
+package {{.HandlerPackage}}
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"time"
+
+	"{{.ModulePath}}"
+)
+
+const maxBodyBytes = 1 << 20
+
+// createRequest is the transport DTO for POST /widgets. Serialization
+// tags live on DTOs at this edge — never on domain entities.
+type createRequest struct {
+	Name string `json:"name"`
+}
+
+// widgetResponse is the transport DTO returned to clients.
+type widgetResponse struct {
+	ID        int       `json:"id"`
+	Name      string    `json:"name"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+// toWidgetResponse maps a domain widget to its transport DTO.
+func toWidgetResponse(w *widget.Widget) widgetResponse {
+	return widgetResponse{ID: w.ID, Name: w.Name, CreatedAt: w.CreatedAt}
+}
+
+// WidgetService is the consumer-side view of the widget domain service.
+// It is declared here, where it is used, with only the methods the handler
+// calls. (Rename Widget to your domain type.)
+type WidgetService interface {
+	Create(ctx context.Context, name string) (*widget.Widget, error)
+}
+
+// Handler serves widget endpoints.
+type Handler struct {
+	service WidgetService
+}
+
+// decodeCreateRequest caps the body size and decodes a create request.
+func (h *Handler) decodeCreateRequest(w http.ResponseWriter, r *http.Request) (string, bool) {
+	r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
+
+	var req createRequest
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&req); err != nil {
+		h.writeError(w, http.StatusBadRequest, "INVALID_REQUEST_BODY")
+		return "", false
+	}
+	return req.Name, true
+}
+
+// writeError renders the standard error envelope.
+func (h *Handler) writeError(w http.ResponseWriter, status int, code string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(map[string]string{"error": code})
+}
+
+// Create handles POST /widgets: create a widget from a JSON body.
+func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		h.writeError(w, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED")
+		return
+	}
+
+	name, ok := h.decodeCreateRequest(w, r)
+	if !ok {
+		return
+	}
+
+	created, err := h.service.Create(r.Context(), name)
+	if err != nil {
+		if errors.Is(err, widget.ErrInvalidWidgetName) || errors.Is(err, widget.ErrDuplicateWidgetName) {
+			h.writeError(w, http.StatusBadRequest, "VALIDATION_ERROR")
+			return
+		}
+		h.writeError(w, http.StatusInternalServerError, "INTERNAL_ERROR")
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	_ = json.NewEncoder(w).Encode(toWidgetResponse(created))
+}
+
+// NewWidgetHandler creates a Handler backed by service.
+func NewWidgetHandler(service WidgetService) *Handler {
+	return &Handler{service: service}
+}

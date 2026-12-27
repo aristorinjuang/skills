@@ -1,0 +1,20 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Lint (golangci-lint, modernize, stylecheck)
+        run: make lint
+      - name: Test (with race detector)
+        run: make test-race
+      - name: Vulnerability check
+        run: make vulncheck

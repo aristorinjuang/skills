@@ -1,0 +1,16 @@
+## Go style & testing — the `go` skill is the contract
+
+Go code style and testing for this project follow the **`go` skill**
+(`aristorinjuang/skills`, skill `go`). Load it before touching `.go` files.
+The skill decides how Go is written and tested (file layout with
+constructors last, a file for an object, sentinel errors, test-first
+table-driven Testify tests in `<pkg>_test` packages inside `*_test.go` files, private
+helpers that earn their name, no duplicated production code, no
+serialization tags on domain structs, verify with `go test` — never
+`go build`). Where this project's older written style
+rules differ, the skill supersedes them; this file still decides where
+code lives, architecture, docs sync, and release rules.
+
+Adoption is a ratchet, not a rewrite: new code follows the skill fully;
+existing files are brought up to standard when touched (see the skill's
+`references/tooling.md`, “Adopting into an existing project”).

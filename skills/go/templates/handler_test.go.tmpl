@@ -1,0 +1,113 @@
+package handlers_test
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"{{.HandlerModulePath}}"
+	handlersmocks "{{.HandlerModulePath}}/mocks"
+	"{{.ModulePath}}"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
+)
+
+// mustWidget builds a persisted widget through the domain factory.
+func mustWidget(t *testing.T, name string, id int) *widget.Widget {
+	t.Helper()
+	w, err := widget.NewWidget(name)
+	require.NoError(t, err)
+	w.ID = id
+	return &w
+}
+
+func TestHandler_Create(t *testing.T) {
+	created := mustWidget(t, "Alpha", 1)
+
+	tests := []struct {
+		name       string
+		body       string
+		setupMock  func(*handlersmocks.MockWidgetService)
+		wantStatus int
+		wantCode   string
+		wantName   string
+	}{
+		{
+			name: "success - widget created",
+			body: `{"name":"Alpha"}`,
+			setupMock: func(m *handlersmocks.MockWidgetService) {
+				m.EXPECT().
+					Create(mock.Anything, "Alpha").
+					Return(created, nil)
+			},
+			wantStatus: http.StatusCreated,
+			wantName:   "Alpha",
+		},
+		{
+			name:       "error - malformed JSON body",
+			body:       `{bad json`,
+			wantStatus: http.StatusBadRequest,
+			wantCode:   "INVALID_REQUEST_BODY",
+		},
+		{
+			name: "error - empty name is a validation error",
+			body: `{"name":""}`,
+			setupMock: func(m *handlersmocks.MockWidgetService) {
+				m.EXPECT().
+					Create(mock.Anything, "").
+					Return(nil, widget.ErrInvalidWidgetName)
+			},
+			wantStatus: http.StatusBadRequest,
+			wantCode:   "VALIDATION_ERROR",
+		},
+		{
+			name: "error - internal service error",
+			body: `{"name":"Alpha"}`,
+			setupMock: func(m *handlersmocks.MockWidgetService) {
+				m.EXPECT().
+					Create(mock.Anything, "Alpha").
+					Return(nil, errors.New("database exploded"))
+			},
+			wantStatus: http.StatusInternalServerError,
+			wantCode:   "INTERNAL_ERROR",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mockService := handlersmocks.NewMockWidgetService(t)
+			if tt.setupMock != nil {
+				tt.setupMock(mockService)
+			}
+
+			h := handlers.NewWidgetHandler(mockService)
+			req := httptest.NewRequest(http.MethodPost, "/widgets", strings.NewReader(tt.body))
+			rec := httptest.NewRecorder()
+
+			h.Create(rec, req)
+
+			assert.Equal(t, tt.wantStatus, rec.Code)
+			if tt.wantCode != "" {
+				var body struct {
+					Error string `json:"error"`
+				}
+				require.NoError(t, json.NewDecoder(rec.Body).Decode(&body))
+				assert.Equal(t, tt.wantCode, body.Error)
+				return
+			}
+
+			var body struct {
+				ID   int    `json:"id"`
+				Name string `json:"name"`
+			}
+			require.NoError(t, json.NewDecoder(rec.Body).Decode(&body))
+			assert.Equal(t, tt.wantName, body.Name)
+			assert.NotZero(t, body.ID)
+		})
+	}
+}

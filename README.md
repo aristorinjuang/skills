@@ -1,0 +1,314 @@
+# Aristo Rinjuang — Agent Skills
+
+[![skills.sh](https://skills.sh/b/aristorinjuang/skills)](https://skills.sh/aristorinjuang/skills)
+
+My [Agent Skills](https://agentskills.io/) in one collection repo: **DDD** end-to-end, **Go** in house style, **pentest** (OWASP Top 10), and **QA** (smoke / sanity / regression). They are designed to compose — the DDD skill's artifacts feed the Go, pentest, and QA skills — so they live together and link to each other here.
+
+## The skills
+
+| Skill | What it does | Entry points |
+|---|---|---|
+| [`ddd`](skills/ddd/SKILL.md) | Domain-Driven Design end-to-end: decides whether a project warrants DDD at all, then models and implements it; can also recover the as-is domain model from an existing codebase (`extract`) | lifecycle by default; `/ddd extract` on explicit request |
+| [`go`](skills/go/SKILL.md) | Install/switch Go versions and write, test, benchmark, and modernize Go in house style (file-layout contract, embedding OOP, sentinel errors, table-driven Testify tests, version-gated modern Go) | install / tools / new project / code (default) / tests / modernize |
+| [`pentest`](skills/pentest/SKILL.md) | OWASP Top 10 (2025) penetration test of an API end-to-end — business first, user-tier ladder, tracked report with hardening reminders; never production | `/pentest` in OpenCode, or "run the pentest" |
+| [`qa`](skills/qa/SKILL.md) | Smoke, sanity, and regression QA end-to-end on a testing environment: prerequisites and models first, planner/executor subagents, API + UI checks as named personas; never production | `/smoke-test`, `/sanity-test`, `/regression-test` in OpenCode, or plain words |
+
+## How they fit together
+
+- **`ddd` produces the domain model** (`docs/domain-context.md`, `docs/ubiquitous-language.md`, `docs/bounded-context-*.md`, class diagrams, context map) that the other skills read: `pentest` turns ownership rules and invariants into attack cases (IDOR first among them), and `qa` turns journeys and state machines into test cases.
+- **`go` implements** — its tactical DDD (aggregates, value objects, repositories in Go) hands all strategic modeling back to the [`ddd`](skills/ddd/SKILL.md) skill.
+- **`qa` tests functionally; `pentest` attacks.** Authorization checks are QA's functional job; deep exploitation is the [`pentest`](skills/pentest/SKILL.md) skill's. The two keep separate ledgers (`QA-F-###` vs `PT-`/`REC-`) under `docs/qa-reports/` and `docs/pentest-reports/`.
+- A typical chain: `ddd` (model) → `go` (implement test-first) → `qa` (verify as personas) → `pentest` (attack as personas).
+
+## Install
+
+Pick **one** route per agent — installing the same skill twice (e.g. plugin + skills.sh) leaves duplicates.
+
+### skills.sh — any agent (editable copies)
+
+```bash
+npx skills add aristorinjuang/skills            # choose skills interactively
+npx skills add aristorinjuang/skills --all      # everything, no prompts
+npx skills add aristorinjuang/skills --skill ddd --skill go   # just these two
+```
+
+Works with any Agent Skills-compatible agent (Claude Code, Cursor, Codex, Copilot, Windsurf, Gemini, OpenCode, Cline, Amp, Goose, and others). To update, re-run `add`; `npx skills update` does not pick up skills added upstream since the install.
+
+### Claude Code — plugin marketplace (self-updating)
+
+```bash
+claude plugin marketplace add aristorinjuang/skills
+claude plugin install aristorinjuang-skills@aristorinjuang
+```
+
+Also usable as a plugin marketplace by Codex and Copilot (`.claude-plugin/marketplace.json`); the `skills` CLI reads `.claude-plugin/plugin.json` too.
+
+### OpenCode commands: `/pentest`, `/smoke-test`, `/sanity-test`, `/regression-test`
+
+The `pentest` and `qa` skills bundle OpenCode command files. From a checkout of this repo (or anywhere these skills are installed), copy them in one go:
+
+```bash
+scripts/install-commands.sh                       # global: ~/.config/opencode/commands/
+scripts/install-commands.sh --project             # this project: .opencode/commands/
+scripts/install-commands.sh --project=/path/to/project
+scripts/install-commands.sh --list                # preview the copies, change nothing
+```
+
+The script finds the skills next to itself (`skills/` in a checkout) or under `~/.agents/skills` after `npx skills add …` (pass `--skills-dir <dir>` to override). The command files are copies — re-run the script after updating the skills. Manually, after a skills.sh install:
+
+```bash
+mkdir -p ~/.config/opencode/commands
+cp ~/.agents/skills/pentest/commands/pentest.md ~/.config/opencode/commands/pentest.md
+cp ~/.agents/skills/qa/commands/{smoke-test,sanity-test,regression-test}.md ~/.config/opencode/commands/
+```
+
+On agents without OpenCode commands, plain words do the same thing ("continue the pentest", "run a smoke test").
+
+## Repository structure
+
+```
+.claude-plugin/     marketplace.json + plugin.json (the 4 skills)
+scripts/
+  install-commands.sh   copy the OpenCode command files (above)
+skills/
+  ddd/                  SKILL.md · references/ · templates/
+  go/                   SKILL.md · references/ · templates/ · scripts/ · assets/
+  pentest/              SKILL.md · commands/ · references/ · scripts/ · templates/ · assets/
+  qa/                   SKILL.md · commands/ · references/ · scripts/ · templates/ · assets/
+```
+
+---
+
+## `ddd` — Domain-Driven Design, end-to-end
+
+[`ddd`](skills/ddd/SKILL.md) implements DDD end-to-end — and, just as importantly, decides **whether a project warrants DDD at all** before writing a single aggregate. It follows Vernon's *Implementing Domain-Driven Design* as collaborative modeling: it asks probing questions, proposes a model, and iterates with you rather than dumping artifacts.
+
+**Default lifecycle** — designing a new system or modeling a domain; running Event Storming and carving bounded contexts; deriving microservice boundaries from a context map; designing aggregates, entities, value objects, domain events, repositories; refactoring an existing (anemic) codebase toward DDD; auditing code against a domain model.
+
+**`extract` entry point** (`/ddd extract`) — you inherited a legacy project and must understand it before building; you're a new hire on an unfamiliar system; you want to know whether an existing project is DDD-compatible, and what its contexts are if so. Extraction is **user-directed only** (scanning is expensive): the skill recovers the **as-is** model from code — language detected first, per-language lens loaded — and the default lifecycle then forges the **to-be** model on top of it. Code is a hypothesis source, not ground truth; divergences between code, docs, and practice are recorded as hotspots, never smoothed over.
+
+The default lifecycle is staged so the worthiness gate is never skipped:
+
+1. **Assess** — greenfield vs brownfield, detect stack and anemic/rich model.
+2. **Gate** — classify the subdomain (Core / Supporting / Generic) and recommend **Full DDD**, **Light DDD**, or **plain CRUD** (it will tell you plainly when DDD is overkill).
+3. **Discover** (strategic) — Event Storming, ubiquitous language, context map, optional service topology.
+4. **Model** (tactical) — aggregates, entities, value objects, domain events, repositories; one implementation-ready class diagram per bounded context.
+5. **Implement** — idiomatic DDD code adapted to the detected stack.
+6. **Audit** (optional) — score existing code against a domain model.
+
+```
+skills/ddd/
+  SKILL.md                      workflow + frontmatter (name, description); two entry points
+  references/
+    assess.md                   detection, the DDD-worthiness gate, audit scorecard
+    strategic-design.md         subdomains, bounded contexts, context mapping, event storming
+    tactical-patterns.md        aggregates, entities, value objects, events, repositories, factories
+    implement.md                detect & adapt codegen
+    stacks/                     per-language implementation guidance (TS, Py, Go, Rust, Java, C#, PHP, C++)
+    extract/                    extract entry point: methodology, language detection, lenses
+      extract.md                language-neutral methodology: phases, evidence discipline, gate, validation
+      language-detection.md     backend-language detection; polyglot handling
+      _generic.md               fallback lens (no idiom hints needed)
+      _template.md              lens shape + acceptance checklist
+      go · typescript · java · python · csharp · rust · php · cpp .md
+  templates/
+    domain-context.md  ubiquitous-language.md  context-map.puml  service-topology.puml
+    bounded-context.md  class-diagram.puml     sequence-diagram.puml
+    extraction-notes.md  conventions.md
+    extract/                    as-is variants used by the extract entry point
+      domain-context.md  ubiquitous-language.md  context-map.puml
+      bounded-context.md  class-diagram.puml (as-coded)
+```
+
+### Extraction lens validation status
+
+| Lens | Status |
+|---|---|
+| `_generic.md` | Complete fallback lens (all 14 concepts, heuristic by design — no idiom hints to validate) |
+| `go.md` | **Best-effort — unvalidated against a real legacy project yet.** First real-world run is the acceptance test; refine from what it misses. |
+| `typescript.md`, `java.md`, `python.md`, `csharp.md`, `rust.md`, `php.md`, `cpp.md` | Best-effort — written to the `_template.md` acceptance checklist; not yet smoke-tested against real codebases. Treat their hints as starting points, verify against the repo in front of you. |
+
+## `go` — Go/Golang: install, code, test, benchmark, modernize
+
+[`go`](skills/go/SKILL.md) makes an AI agent write Go like a careful human maintainer — in Aristo Rinjuang's house style — and set up the machine to match: many Go versions side by side in `~/sdk`, switched by one symlink, with pinned tools and tests that actually run.
+
+What makes it different:
+
+- **It is a style, not just a language.** File layout is a contract: const → var → private helpers → each struct with its methods (private, then exported) → constructor last. The bundled `stylecheck` enforces it mechanically.
+- **OOP the Go way.** Unexported fields, validating `NewX` constructors, embedding instead of inheritance, consumer-side interfaces with compile-time witnesses — the four pillars without Java transplants.
+- **Right-sized objects (SOLID in Go).** A file for an object, short files, oversized objects split along responsibility lines — and duplicated production code fails the lint. Includes runnable worked examples (`assets/examples/solid-shapes/`, `assets/examples/concurrency/`, `assets/examples/bdd/`).
+- **Concurrency that terminates.** Bounded fan-out, cancellable pipelines, race-free shared state — verified with `-race`, `testing/synctest`, and leak assertions.
+- **Tests that mean something.** Table-driven, `<pkg>_test` packages, sentinel `wantErr error` with `assert.ErrorIs`, mockery-generated mocks, `require` then `assert` — plus a checklist of the exact syntax and semantics traps that make AI-written tests fail to compile or lie.
+- **Modern Go, version-gated.** `range n`, `slices`/`maps`, `wg.Go`, `b.Loop()`, `new(expr)` — each suggested only when the module's `go` directive supports it, and applied with `go fix` (Go 1.26+) or the pinned standalone modernize command.
+- **Locked-down installs.** The agent detects, downloads, checksum-verifies, and extracts into `~/sdk` — but never runs `sudo`, never edits shell files, and never touches a credential. The two privileged commands are printed for you to run. (See `references/install.md` for the agent/user split.)
+
+When to use: **install / switch** Go versions (`~/sdk` + symlink); **tools** — pin `golangci-lint`, `govulncheck`, `mockery`, `gopls`, `dlv`, `task`, `benchstat`; **new project** (`/go new`) — scaffold `go.mod`, the package grammar, Makefile/Taskfile, lint and mock configs, CI; **code** (default) — write or refactor `.go` files test-first; **tests / benchmarks**; **modernize / audit** — version-gated rewrites, hunting AI-smell tells. The workflow: orient (project contract, `go.mod` version, one exemplar per layer) → Red (failing table test first) → Green + Refactor → verify (`gofmt` → vet/lint/stylecheck → targeted `go test` → race only for concurrency → `go fix` clean → `govulncheck`; never `go build` as proof) → report.
+
+```
+skills/go/
+  SKILL.md                        entry points + safety rules (name: go)
+  references/
+    install.md                    ~/sdk + symlink method, switching, toolchains, private modules
+    tooling.md                    pinned tools, go fix vs standalone modernize, Makefile/CI recipes
+    style.md                      the file-layout contract, OOP-in-Go rules, naming, errors, process
+    ddd-go.md                     tactical DDD in Go (aggregates, VOs, repositories)
+    solid-in-go.md                SOLID in Go: responsibility splits, contracts, inversion, DRY
+    concurrency.md                goroutines, channels, contexts, bounded fan-out, -race verification
+    testing.md                    table tests, sentinel wantErr, mocks, failure checklist
+    bdd.md                        Godog acceptance journeys (load only for BDD work)
+    benchmarking.md               b.Loop(), benchstat, pprof
+    modern-go.md                  version-gated rewrite table
+  templates/
+    types.go.tmpl  repository.go.tmpl  service.go.tmpl  service_test.go.tmpl
+    handler.go.tmpl  handler_test.go.tmpl  benchmark_test.go.tmpl
+    Makefile.tmpl  Taskfile.yml.tmpl  .golangci.yml.tmpl  .mockery.yml.tmpl
+    ci.yml.tmpl  AGENTS.md.tmpl  agents-pointer.md.tmpl
+  scripts/
+    latest-go.sh                  daily latest-Go check (once per day per machine)
+    check-prereqs.sh              detect-only environment report
+    install-go.sh                 verified download into ~/sdk (user runs the symlink step)
+    switch-go-version.sh          verify + print switch commands (changes nothing)
+    new-project.sh                scaffold from templates/, then verify
+    stylecheck/                   self-contained layout + size checker (stdlib only)
+  assets/
+    examples/solid-shapes/        runnable SOLID example, one file per object
+    examples/concurrency/         bounded fan-out, race-free state, cancellable pipeline
+    examples/bdd/                 Godog acceptance journeys over a widget domain
+```
+
+Script behaviour is tested on Linux (including failure branches via fake binaries); the macOS branches (`shasum`, `uname` mapping) are untested.
+
+Attribution: the install method and the OOP-in-Go pillars come from the author's articles ([Install Go](https://aristorinjuang.com/install-go/), [Object-Oriented Programming in Go](https://aristorinjuang.com/object-oriented-programming-in-go/)); the style and testing rules are generalized from the author's production Go codebase; the tactical DDD shapes adapt the [`ddd` skill](skills/ddd/SKILL.md) in this collection. Tool pins are tested versions from production use unless noted.
+
+## `pentest` — OWASP Top 10 penetration testing, end-to-end
+
+[`pentest`](skills/pentest/SKILL.md) runs an **OWASP Top 10 (2025)** penetration test of an API from first read to tracked report — and refuses to touch production.
+
+What makes it different:
+
+- **Never production.** It tests locally or on staging. Given production URLs or credentials, it refuses them and asks for the testing ones; if there are none, it runs the target locally, infrastructure included.
+- **Understands the business first.** It reads the source and the domain docs — including artifacts from the [`ddd`](skills/ddd/SKILL.md) skill — before planning an attack, because flaws like IDOR and business-logic abuse are invisible without the ownership rules.
+- **Climbs the user-tier ladder.** It enumerates the user tiers and attacks from the lowest to the highest, as a real user would, trying to reach the tiers above and other users' data.
+- **Reminds, not just reports.** Every report carries a hardening checklist and reminders: strong passwords, MFA (an email OTP for email-password logins), and — for LLM/AI apps — don't leak the system prompt and expect prompt injection (OWASP Top 10 for LLM Applications 2026).
+- **Tracks across engagements.** Findings and hardening gaps get stable IDs in a ledger. When fixes land or features ship, it retests only what changed.
+- **Start or resume with one command.** In OpenCode, `/pentest` starts a new engagement or picks up the paused one exactly where it left off — stage, next action and paths live in `docs/pentest-reports/state.md`. No repeated questions, no repeated attack batches.
+- **Credentials never enter the loop.** Test-account passwords, tokens and OTPs stay in a directory outside the repo and are referenced inside commands — never printed into the conversation or the report.
+- **Operational changes stay with the user.** It launches its own local stack and takes a read-only dump, but never stops, restarts or restores anything itself — locally or on staging.
+
+When to use: pentest an API or backend locally or on staging; test for IDOR/BOLA, broken access control, privilege escalation, injection, misconfiguration, business-logic flaws; check password, MFA/OTP and session hygiene; test LLM features for prompt injection and system prompt leakage; retest after fixes or a new release.
+
+How it works: **Understand** (source, domain docs, Target Model) → **Scope & environment** (scope gate; production refused) → **Prerequisites** (tools mapped to OWASP categories, installed only with consent) → **Plan** (attack-surface inventory, tier ladder, authorization matrix, go/no-go) → **Attack** (lowest tier first, ten categories, evidence per finding, triage, cleanup) → **Report** (ledger update) → **Retest** (diff since the last tested commit).
+
+| Invocation | What happens |
+|---|---|
+| `/pentest` | Start a new engagement, or resume the paused one at its recorded next action |
+| `/pentest status` | Show where the engagement stands — change nothing |
+| `/pentest new` | Force a fresh full engagement (the ledger is kept) |
+| `/pentest retest` | Start the delta retest: verify fixes, cover only what changed |
+| `/pentest staging profile, focus on A01` | Free text = instructions for this run |
+
+Resuming never redoes finished work and never skips the gates: it re-checks the tested commit, the environment, the scope and the secrets directory, and re-confirms only what changed.
+
+Where reports live:
+
+```
+docs/pentest-reports/
+├── state.md                    where the active engagement stopped (stage, next action)
+├── findings-ledger.md          every finding and hardening gap, with its status
+├── plan-YYYYMMDD.md            the plan confirmed before the attack
+├── pentest-report-YYYYMMDD.md  the report
+└── evidence/YYYYMMDD/          raw captures, redacted (git-ignored)
+```
+
+To mark a finding fixed, change its status in the ledger to `Fixed (pending verification)` — or just tell the agent which IDs you fixed.
+
+```
+skills/pentest/
+  SKILL.md                       workflow + frontmatter (name, description, license)
+  commands/
+    pentest.md                   the OpenCode /pentest command (start or resume)
+  references/
+    start-and-resume.md          /pentest modes, resume re-validation, recording state
+    understand-target.md         source access, domain and DDD docs, Target Model
+    scope-and-environment.md     scope gate, refusing production, local vs staging
+    tooling.md                   tool matrix per OWASP category, safe usage
+    planning.md                  attack surface, user-tier ladder, authorization matrix
+    attack.md                    order of operations, evidence, safety limits, triage
+    reporting.md                 severity, IDs, finding quality bar, handoff
+    retest.md                    the delta retest
+    hardening.md                 hardening checklist & reminders (always on)
+    ai-llm.md                    OWASP LLM Top 10 2026 for API pentests
+    owasp-A01-… to owasp-A10-….md   one file per OWASP Top 10:2025 category
+  assets/
+    cwe-owasp-top-10-2025.tsv    CWE → category map (249 entries)
+  templates/
+    pentest-plan.md  pentest-report.md  findings-ledger.md  state.md
+  scripts/
+    check-prereqs.sh  new-report.sh  redact.sh
+```
+
+Scope — **In:** REST, GraphQL, gRPC-web, SOAP and webhook APIs; on staging, also the infrastructure, network and cloud configuration around them. **Out:** web UIs; local infrastructure as a target; denial of service; brute force. **AI features** are tested against the OWASP Top 10 for LLM Applications 2026 — and the Agentic Top 10 when the AI can call tools — and labeled alongside the web Top 10.
+
+Attribution: the OWASP Top 10 and the OWASP Top 10 for LLM Applications are works of the OWASP Foundation ([CC BY 3.0](https://owasp.org/Top10/2025/) and [CC BY-SA 4.0](https://genai.owasp.org/top-10-for-llm-applications-2026/)). This skill paraphrases them for testing and links to the official pages.
+
+## `qa` — smoke, sanity & regression testing with AI agents
+
+[`qa`](skills/qa/SKILL.md) runs senior-QA smoke, sanity, and regression tests end-to-end — and refuses to touch production.
+
+What makes it different:
+
+- **Never production.** Tests run locally against a dedicated test database/infrastructure or on staging. Production URLs/credentials are refused; a shared development database is not treated as a test database.
+- **Prerequisites before planning.** The skill settles environment, identities, front-end/device access, fixtures, sandboxes, spend caps, and models before any test cases are written.
+- **Two-model workflow.** A frontier-model planner subagent prepares risk-based test cases. After you confirm the plan, cost-effective executor subagent(s) run them. Models are suggested from your available models and always confirmed with you.
+- **Real personas.** Tests act as anonymous, free, paid/pro, customer, contributor, admin, owner, or whichever personas the product defines — through API and/or UI.
+- **UI when there is a front-end.** Web gets measurable layout audits plus screenshots; Android/iOS use the driver/device tooling you name plus vision review of device screenshots. Margins/padding, responsive behaviour, overlap/clipping, tap targets, contrast, and empty/loading/error states are first-class findings.
+- **Understands the domain.** Source, docs, API contracts, and DDD artifacts (including work produced by the [`ddd`](skills/ddd/SKILL.md) skill) become journeys, invariants, state-transition cases, and persona/entitlement matrices.
+- **Tracked findings.** `QA-F-###` IDs live in a ledger under `docs/qa-reports/`. Fixes are verified by targeted sanity runs; releases get regression deltas against the last tested commit and UI baselines.
+- **Start or resume with one command.** In OpenCode: `/smoke-test`, `/sanity-test`, `/regression-test`. `state.md` records stage, next action, models, and blockers so a run can stop and resume without repeating batches.
+- **Credentials never enter the loop.** Test-account secrets stay outside the repo, are referenced by identity name, and are redacted from evidence/reports.
+
+When to use: smoke-test a build before handing it over; sanity-test a change, a fix, or a named set of finding IDs; regression-test before a release; check key journeys as free vs paid users, API behaviour, and UI quality on web/mobile; retest QA findings after fixes.
+
+| Invocation | What happens |
+|---|---|
+| `/smoke-test` | Start or resume a smoke run: critical paths stand up as each persona across API/UI |
+| `/sanity-test` | Start or resume a focused run: a change, area, or named finding IDs, deep plus neighbours |
+| `/regression-test` | Start or resume a regression run: fix verification, changed surface, new surface, UI baseline diff |
+| `/smoke-test status` | Show the active run state; change nothing |
+| `/sanity-test new` | Force a fresh sanity run (ledger kept) |
+| `/regression-test verify QA-F-004 QA-F-009` | Target the run at those findings |
+| `/sanity-test focus on checkout, paid user only` | Free text = instructions for this run |
+
+How it works: **Understand** (Product Model: personas, journeys, rules, surfaces) → **Scope & environment** (production refused) → **Prerequisites & models** (frontier planner + cost-effective executor confirmed; vision probe for UI executors) → **Plan** (planner subagent writes cases; coverage and go/no-go reviewed with you) → **Execute** (executor subagent(s) act as each persona; evidence per verdict; cleanup) → **Report** (gate verdict, ledger update) → **Retest** (sanity verifies fixes; regression computes the delta).
+
+Where artifacts live:
+
+```
+docs/qa-reports/
+├── state.md                         active run: stage, next action, models, blockers
+├── findings-ledger.md               every QA-F-### finding, with status
+├── test-cases-<type>-YYYYMMDD.md    planner output, confirmed before execution
+├── report-<type>-YYYYMMDD.md        the run report
+├── ui-baseline.md                   page × viewport measurements (regression)
+└── evidence/<type>-YYYYMMDD/<CASE>/ request/response captures + screenshots (git-ignored)
+```
+
+Existing manual QA under `docs/qa/` is read as a baseline; it is never renamed or rewritten by this skill.
+
+```
+skills/qa/
+  SKILL.md
+  commands/        smoke-test.md  sanity-test.md  regression-test.md
+  references/      start-and-resume · test-types · understand-target
+                   environment · tooling-and-models · planning
+                   execution · ui-review · reporting · retest
+  templates/       state · test-cases · report · findings-ledger · ui-baseline
+  scripts/         check-prereqs · env-guard · new-run · redact
+  assets/          ui-audit.js · vision-probe.png · vision-probe.answer.md
+```
+
+Scope — **In:** functional/API testing by default; web UI testing when a web front-end is reachable; mobile UI review through the user's runtime driver/device screenshots; smoke, sanity, and regression runs on dedicated local or staging environments. **Out:** production; shared development databases as test targets; security exploitation/pentesting (use the [`pentest`](skills/pentest/SKILL.md) skill); fixing code; load/stress testing unless explicitly scoped as a separate exercise.
+
+## License
+
+MIT © Aristo Rinjuang

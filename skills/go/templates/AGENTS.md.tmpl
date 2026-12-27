@@ -1,0 +1,33 @@
+# {{.Project}} — Agent Instructions
+
+Go style and testing for this project follow the **`go` skill**
+(`aristorinjuang/skills`, skill `go`). Load its `references/style.md` before
+touching `.go` files and `references/testing.md` whenever writing or
+running tests. Work test-first (TDD): failing test, then the minimum
+code to pass it, then refactor. (File-layout contract with constructors
+last, sentinel errors, table-driven Testify tests, verify with `go test`
+— never `go build`.) Private helpers
+must earn their name (no single-use wrappers, no test-only callers), and
+private code is tested only through public APIs: test code lives only in
+`*_test.go` files, every one of them declares the `_test` package, and no
+`Test*`/`Benchmark*`/`Fuzz*`/`Example*` entry point sits in a plain `.go`
+file (go test would never run it). No in-package tests or test-only exports.
+
+Project-specific contract (fill in and keep in sync with the code):
+
+- **Architecture / where new code goes:** `<docs path or decision tree>`
+- **Exemplars:** one handler, one service, one `*_test.go` — read before editing
+- **Gates:** `make lint`, `make test`, `make vulncheck` must pass;
+  `make test-race` when touching concurrency
+- **Coverage:** business-logic (domain) packages target 100%
+- **Domain purity:** no serialization/persistence tags on domain structs —
+  DTOs at the transport edge, adapter models in repositories, mappers between
+- **Size & duplication:** a file for an object; oversized objects split
+  along responsibility lines (go skill `references/solid-in-go.md`);
+  duplicated production code fails `make lint` (`dupl`)
+- **Concurrency:** bounded, ctx-cancellable goroutines with owners and
+  waiters; no sleep-based synchronization; `go test -race` on touched
+  packages (go skill `references/concurrency.md`)
+- **Docs sync:** when you change code a doc describes, update the doc in the
+  same change
+- **Git:** Conventional Commits, plain messages, no AI attribution trailers

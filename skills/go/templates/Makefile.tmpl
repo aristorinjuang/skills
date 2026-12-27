@@ -1,0 +1,74 @@
+# Toolchain and tool pins. Keep GOTOOLCHAIN_VERSION in sync with the
+# toolchain line in go.mod; bump tool versions one at a time and re-run
+# make lint && make test && make vulncheck after each bump.
+GOTOOLCHAIN_VERSION := go1.27.5
+GOLANGCI_LINT_VERSION := v2.14.0
+GOVULNCHECK_VERSION := v1.10.0
+MOCKERY_VERSION := v3.8.1
+MODERNIZE_VERSION := v0.54.0
+
+lint: modernize stylecheck test-pkg-check
+	GOTOOLCHAIN=$(GOTOOLCHAIN_VERSION) go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION) run
+
+# Test placement, both directions: test code lives only in *_test.go files,
+# and every *_test.go declares the _test package (public-API tests only) —
+# go test/go vet collect Test/Benchmark/Fuzz/Example only from _test.go
+# files, so a test entry point in a plain .go file silently never runs.
+# The testpackage linter + stylecheck enforce this too when they run; this
+# target keeps the rule checkable on its own, without either tool.
+test-pkg-check:
+	@fail=0; \
+	for f in $$(find . -name '*.go' -not -path './vendor/*' -not -path './testdata/*'); do \
+		head -c 2048 "$$f" | grep -q 'Code generated.*DO NOT EDIT' && continue; \
+		pkg=$$(grep -m1 '^package ' "$$f" | awk '{print $$2}'); \
+		case "$$f" in \
+			*_test.go) case "$$pkg" in *_test) ;; *) echo "in-package test file: $$f (package $$pkg) — every _test.go must declare the _test package"; fail=1 ;; esac ;; \
+			*) case "$$pkg" in *_test) echo "external test package in non-test file: $$f (package $$pkg) — must end in _test.go"; fail=1 ;; esac; \
+			   grep -Eq '^func (Test|Benchmark|Fuzz|Example)[A-Z0-9_(]' "$$f" && { echo "test entry point in non-test file (go test will never run it): $$f"; fail=1; } ;; \
+		esac; \
+	done; \
+	exit $$fail
+
+# Report modernizations without applying them. On Go 1.26+ toolchains prefer
+# `go fix ./...` in modernize-apply below; the standalone command keeps older
+# toolchains honest.
+modernize:
+	go run golang.org/x/tools/go/analysis/passes/modernize/cmd/modernize@$(MODERNIZE_VERSION) -test ./...
+
+# Apply modernizations in place. Go 1.26+: `go fix` is the supported suite.
+# Review the diff and run make test before committing.
+modernize-apply:
+	go fix ./...
+
+stylecheck:
+	@if [ -d tools/stylecheck ]; then \
+		cd tools/stylecheck && go run ./cmd/stylecheck ../..; \
+	else \
+		echo "stylecheck: tools/stylecheck not vendored — skipping (see the go skill, scripts/stylecheck)"; \
+	fi
+
+mock:
+	GOTOOLCHAIN=$(GOTOOLCHAIN_VERSION) go run github.com/vektra/mockery/v3@$(MOCKERY_VERSION)
+	go mod tidy
+
+test:
+	go test ./...
+
+test-race:
+	go test ./... -race -cover
+
+test-verbose:
+	go test ./... -v
+
+vulncheck:
+	GOTOOLCHAIN=$(GOTOOLCHAIN_VERSION) go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) ./...
+
+fmt-check:
+	@test -z "$$(gofmt -l .)" || (echo "unformatted files above; run gofmt -w" && exit 1)
+
+# Vendoring sync check (only when vendor/ is committed): regenerates the
+# vendor tree and fails if it drifted from go.mod/go.sum. See the go skill,
+# references/tooling.md ("Offline and slow-network CI").
+vendor-check:
+	go mod vendor
+	@test -z "$$(git status --porcelain -- vendor)" || (echo "vendor/ is out of sync with go.mod/go.sum — commit the regenerated tree" && git status --short -- vendor && exit 1)

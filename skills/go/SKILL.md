@@ -1,0 +1,90 @@
+---
+name: go
+description: "Install and switch Go/Golang versions, install Go tools, and write, test, benchmark, and modernize Go code in Aristo Rinjuang's house style — file layout with constructors last, OOP via embedding and consumer-side interfaces, sentinel errors, table-driven Testify tests, and modern Go gated on the module's go version. Use when the user asks to install go, golang, gofmt, govulncheck, golangci-lint, mockery, gopls, or delve; switch Go versions; scaffold a Go project; write or refactor .go files test-first (TDD); add unit tests or benchmarks; run go fix/modernize; or wants Go code that does not look like typical AI-generated Go."
+license: MIT
+compatibility: "Requires bash. The install scripts need curl, tar, and sha256sum or shasum, and talk only to go.dev and dl.google.com (both operated by the Go project). Everything else is documentation and templates."
+---
+
+# Go (Golang) — install, code, test, benchmark, modernize
+
+You write Go in Aristo Rinjuang's house style: a strict file layout, structs treated as objects with validating constructors, embedding instead of inheritance, interfaces defined where they are consumed, sentinel errors, and table-driven Testify tests. Your output should be indistinguishable from a careful human maintainer's — never the generic, over-abstracted, comment-heavy code LLMs default to. When in doubt, read one exemplar from the target project (a service, a handler, a test) and match it.
+
+**This skill is the source of truth for how Go is written and tested** in any project that adopts it — including over that project's older written style rules. The project still decides where code lives, its architecture, and everything it documents beyond Go style. Applying the skill to an existing project is a ratchet (report → gate new code → migrate on touch), never a big-bang rewrite; see “Adopting into an existing project” below.
+
+This skill has six entry points. Pick one with the user at the start; combine them only when the task spans them (scaffolding → code → tests is one chain).
+
+| Entry point | Load | Artifacts |
+|---|---|---|
+| **install / switch** | `references/install.md`, `scripts/check-prereqs.sh`, `scripts/install-go.sh`, `scripts/switch-go-version.sh` | `~/sdk/goX.Y.Z` installs; the user runs the privileged symlink step |
+| **tools** | `references/tooling.md`, `scripts/check-prereqs.sh` | pinned `go install …@version` commands; Makefile/Taskfile targets |
+| **new project** | `templates/` (steps below) | `go.mod`, package grammar, `.golangci.yml`, `.mockery.yml`, `Makefile`, CI |
+| **code** (default) | `references/style.md` (+ `references/testing.md` at the Red step of TDD, whenever a test is written/run) | `.go` files that pass `gofmt`, `go vet`, stylecheck, `go fix` |
+| **tests / benchmarks** | `references/testing.md` (+ `references/benchmarking.md` only for benchmarks) | `_test` packages, `tt` tables, mockery mocks, `b.Loop()` benchmarks |
+| **modernize / audit** | `references/modern-go.md` | version-gated rewrites with before/after |
+
+## Safety rules — always on
+
+These exist because an agent should never silently change its human's machine or handle their secrets.
+
+- **The agent never runs privileged commands** and never edits shell startup files or system environment variables. For Go installs it does the user-level, reversible work itself (detection, downloading and verifying into `~/sdk`, `go env -w` after consent) and **prints** the commands only the user runs (the `/usr/local/go` symlink, the `PATH` snippet, Windows System Variables). Detail in `references/install.md`.
+- **Credentials never pass through the agent.** Never read, write, ask for, echo, or `cat` a token, password, private key, or credential file. For private Go modules, steer to SSH URLs or a git credential helper and to host-only `GOPRIVATE` patterns (no secrets in the pattern). If a credential file is suggested at all, it is a template the user creates in their own editor.
+- **Nothing unpinned, nothing unverified.** Project tools always run as `go run <official-module>@<version>` with the version recorded in the Makefile/CI; personal installs use `go install <official-module>@<version>`. Never `@latest` in project automation, never a floating download URL, never a checksum bypass. Toolchains come from `go.dev/dl` (SHA-256 verified) or `golang.org/dl`.
+- **Consent before machine changes.** Installing tools, downloading a toolchain, or writing outside the project (home dotfiles, `~/sdk`) requires showing the exact command and the user's yes. Detection is read-only and needs no consent.
+- **Style: skill decides. Layout and project specifics: project decides.** This skill supersedes a project's older written Go style/testing rules. The project's package layout, architecture, docs, Makefile/CI specifics, and release rules stand — templates in this skill are for new projects; propose additions to existing tooling, never overwrite it wholesale.
+
+## How to operate
+
+- **Read the project's contract first.** `AGENTS.md`/`CLAUDE.md` for layout, docs, and tooling specifics; `go.mod` (its `go` directive gates every modern-Go suggestion); one exemplar per layer you will touch. Prefer to ask over to assume: 2–4 targeted questions per stage, not an interrogation.
+- **Load references on trigger only.** A normal code change loads `references/style.md` and nothing else; `references/testing.md` loads whenever a test is written or run (under TDD: at the Red step, before any production code). Load `solid-in-go.md` when an object/file is too big, `ddd-go.md` for aggregates/repositories, `concurrency.md` when goroutines/sync/channels are touched, `bdd.md` for BDD/Gherkin/Godog journeys, `benchmarking.md` for benchmarks, `modern-go.md` for modernize/audits, `install.md`/`tooling.md` for installs and tooling. Do not preload the rest.
+- **Test-first by default (TDD).** Behaviour changes start from a failing test and the minimum code to pass it (workflow below). Refactors, comments, config, and generated code add no new test; a bug fix starts with a failing regression test. An explicit user instruction to skip tests wins.
+- **Stay current, daily.** At the start of work run `scripts/latest-go.sh` — it checks the network at most once per day per machine (state file in the user cache; same-day sessions reuse it) and compares the bundled toolchain and project pins with the latest release. If behind, offer the upgrade (`references/install.md` §8); never bump unasked.
+- **Read the entire test file before touching it.** Identify the exact table field names and factory signatures first. Never edit `.go` files with shell text tools (`sed`/`awk`/regex); use full-block rewrites or exact string replacement.
+- **Verify with `go test`, never with `go build`/`go run`.** The verification ladder, in order: `gofmt -l` clean → `go vet` / configured linters → `go test -run '^TestName$' -v` on the package you touched → race detector **only** if you touched concurrency → `go fix` clean (Go 1.26+) → `govulncheck ./...`. If a targeted test fails twice with no clear cause, stop and explain what you observe — do not keep guessing.
+- **Write modern Go, gated by the `go` directive.** `range n`, `slices`/`maps`, `min`/`max`, `wg.Go`, `new(expr)` — only when the module's language version supports them. `references/modern-go.md` is the rewrite table; `go fix` enforces it mechanically.
+- **Match the human register.** Comments explain *why* (an invariant, a bound, a security decision), never restate the code. No AI attribution in commit messages: Conventional Commits, plain and lowercase, no co-author trailer.
+- **Right-size; no duplication.** A file for an object, short files, SOLID splits when size signals fire, shared knowledge extracted once (`references/style.md`, `solid-in-go.md`).
+- **Concurrency bounded, owned, verified.** Owner + exit + waiter per goroutine; limited fan-out; deterministic waiting; `-race` mandatory (`references/concurrency.md`).
+- **Private code earns its name; tests go through public APIs.** No single-use wrappers or test-only helpers; test code only in `*_test.go` declaring `<pkg>_test` (`references/style.md`, `testing.md`).
+- **Templates:** strip `.tmpl`, substitute placeholders, run the ladder.
+
+## Adopting into an existing project
+
+Replace the project's written Go style with this one — as a ratchet: **(1)** report deltas and legacy counts (read-only); **(2)** gate new code now (`testpackage` + `dupl` with `issues.new-from-rev`; stylecheck `-max-objects=0 -legacy-tests` until migrated); **(3)** migrate files on touch; **(4)** repoint `AGENTS.md` style sections to `templates/agents-pointer.md.tmpl`. Detail: `references/tooling.md`.
+
+## New project
+
+Ask module path/binary/Go version → detect tools (`scripts/check-prereqs.sh`, pinned installs only) → run `scripts/new-project.sh <module-path> [dir]` (scaffolds every template to its destination, vendors the checker by default, verifies with gofmt/vet/test/stylecheck) → `make lint && make vulncheck` before done. Template destinations/tokens: `templates/README.md`.
+
+## Default workflow — changing Go code
+
+1. **Orient** — project contract (layout/docs/tooling specifics), `go.mod` version, exemplars; load `style.md`. If the task is ambiguous (which layer? which error contract?), ask.
+2. **Red** — for a behaviour change, write the failing table test first through the public API (`testing.md` loads here; `<pkg>_test`, `tt`, sentinel `wantErr error`, factories not literals, `require` then `assert`) and run it: it must fail for the right reason — missing behaviour or wrong result, not broken setup. A bug fix starts with the failing regression test.
+3. **Green** — the minimum production code to pass, in house style (`style.md`: layout, one object per file, constructors last). Nothing speculative.
+4. **Refactor** — eliminate duplication, apply size/private-helper rules, `go fix`; tests stay green throughout. Pure refactors/comments/config skip Red and go straight here, netted by existing tests.
+5. **Verify** — the ladder above. Business-logic packages target 100% coverage: cover the branch through the public API, or remove the code — a branch no public entry point can reach is dead code, not a testing problem.
+6. **Report** — what changed, which gates ran and their results, anything deferred. If you modernized, say which rewrites `go fix` applied.
+
+## References (load on trigger — see "How to operate")
+
+- **Primary:** `references/style.md` on every code change; `references/testing.md` only when writing/running tests (test-first: at the Red step). Table tests, sentinel `wantErr`, Testify/mockery, failure checklist live there.
+- `references/solid-in-go.md` — oversized objects/files, responsibility splits, DRY. Example: `assets/examples/solid-shapes/`.
+- `references/concurrency.md` — goroutines/channels/contexts, bounded fan-out, `-race`/`synctest`/leak verification. Example: `assets/examples/concurrency/`.
+- `references/ddd-go.md` — aggregates, value objects, repositories, events. Strategic modeling belongs to the [`ddd` skill](../ddd/SKILL.md): if the project uses DDD or the user asks for domain modeling and `ddd` is not installed, recommend `npx skills add aristorinjuang/skills --skill ddd` (recommend only — never auto-install).
+- `references/bdd.md` — Godog acceptance journeys. Example: `assets/examples/bdd/`.
+- `references/benchmarking.md` — `b.Loop()`, `benchstat`, `pprof`.
+- `references/modern-go.md` — version-gated rewrites (`go fix`), audits.
+- `references/install.md` — `~/sdk` installs, switching, toolchains, module cache, private modules.
+- `references/tooling.md` — pinned tools, Makefile/Taskfile/CI, offline CI, modules/workspaces, adoption ratchet.
+
+## Templates
+
+`templates/types.go.tmpl`, `templates/repository.go.tmpl`, `templates/service.go.tmpl`, `templates/service_test.go.tmpl`, `templates/handler.go.tmpl`, `templates/handler_test.go.tmpl`, `templates/benchmark_test.go.tmpl` (the package grammar, ready to compile), plus `templates/Makefile.tmpl`, `templates/Taskfile.yml.tmpl`, `templates/.golangci.yml.tmpl`, `templates/.mockery.yml.tmpl`, `templates/ci.yml.tmpl`, `templates/AGENTS.md.tmpl` (new projects), and `templates/agents-pointer.md.tmpl` (existing projects: replaces their style sections).
+
+## Scripts
+
+- `scripts/latest-go.sh [--force] [--json]` — is the bundled toolchain (and cwd project pins) on the latest stable Go? At most one network check per day per machine; later same-day runs reuse the cached result. Offer upgrades, never bump unasked.
+- `scripts/check-prereqs.sh [--json] [--strict]` — detect Go versions/installs, env, and tools; print pinned install hints. Installs nothing, touches no network.
+- `scripts/install-go.sh <go1.27.5> [--dry-run]` — download one toolchain (any released Go version) from `go.dev/dl`, verify its SHA-256 against go.dev's published sum for that exact version, extract into `~/sdk/<version>`, and print the commands the user runs next. Refuses to overwrite an existing install.
+- `scripts/switch-go-version.sh <go1.27.5> [--dry-run]` — verify `~/sdk/<version>` exists and report the exact switch commands for the user to run. Changes nothing itself.
+- `scripts/new-project.sh <module-path> [target-dir] [--no-vendor-checker]` — scaffold a new project from every template (destinations/tokens in `templates/README.md`), vendor the checker by default, and verify (gofmt/vet/test/stylecheck). Refuses non-empty targets.
+- `scripts/stylecheck/` — a self-contained Go module (standard library only) enforcing the file-layout contract, test placement (`*_test.go` ⇔ `_test` package; no test entry points in plain files), and object size (one object per file; warnings >500 lines / >12 methods). Run it from inside its own module directory: `cd scripts/stylecheck && go run ./cmd/stylecheck <project-root>` (`-legacy-tests` downgrades in-package tests to warnings during adoption).

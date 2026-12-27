@@ -1,0 +1,197 @@
+package {{.Package}}_test
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+
+	"{{.ModulePath}}"
+	"{{.ModulePath}}/mocks"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
+)
+
+// errDB is the repository failure the wrapped-error case asserts on.
+var errDB = errors.New("db offline")
+
+// mustWidget builds a persisted widget through the factory.
+func mustWidget(t *testing.T, name string, id int) *widget.Widget {
+	t.Helper()
+	w, err := widget.NewWidget(name)
+	require.NoError(t, err)
+	w.ID = id
+	return &w
+}
+
+func TestValidateWidgetName(t *testing.T) {
+	tests := []struct {
+		name    string
+		in      string
+		wantErr error
+	}{
+		{
+			name:    "success - valid",
+			in:      "Alpha",
+			wantErr: nil,
+		},
+		{
+			name:    "error - empty",
+			in:      "",
+			wantErr: widget.ErrInvalidWidgetName,
+		},
+		{
+			name:    "error - whitespace only",
+			in:      "   ",
+			wantErr: widget.ErrInvalidWidgetName,
+		},
+		{
+			name:    "error - too long",
+			in:      strings.Repeat("x", 121),
+			wantErr: widget.ErrInvalidWidgetName,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := widget.ValidateWidgetName(tt.in)
+			if tt.wantErr != nil {
+				require.Error(t, err)
+				assert.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+		})
+	}
+}
+
+func TestService_Create(t *testing.T) {
+	tests := []struct {
+		name            string
+		keyName         string
+		setupMock       func(*mocks.MockRepository)
+		wantErr         error
+		wantErrContains string
+	}{
+		{
+			name:    "success - valid name",
+			keyName: "Alpha",
+			setupMock: func(m *mocks.MockRepository) {
+				m.EXPECT().
+					CountByName(mock.Anything, "Alpha").
+					Return(0, nil)
+				m.EXPECT().
+					Create(mock.Anything, mock.AnythingOfType("*{{.Package}}.Widget")).
+					Run(func(_ context.Context, w *widget.Widget) { w.ID = 42 }).
+					Return(nil)
+			},
+		},
+		{
+			name:    "error - empty name",
+			keyName: "",
+			wantErr: widget.ErrInvalidWidgetName,
+		},
+		{
+			name:    "error - duplicate name",
+			keyName: "Alpha",
+			setupMock: func(m *mocks.MockRepository) {
+				m.EXPECT().
+					CountByName(mock.Anything, "Alpha").
+					Return(1, nil)
+			},
+			wantErr: widget.ErrDuplicateWidgetName,
+		},
+		{
+			name:    "error - repository count failure wraps",
+			keyName: "Alpha",
+			setupMock: func(m *mocks.MockRepository) {
+				m.EXPECT().
+					CountByName(mock.Anything, "Alpha").
+					Return(0, errDB)
+			},
+			wantErr:         errDB,
+			wantErrContains: "failed to check duplicate widget name",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mockRepo := mocks.NewMockRepository(t)
+			if tt.setupMock != nil {
+				tt.setupMock(mockRepo)
+			}
+
+			svc := widget.NewService(mockRepo)
+			created, err := svc.Create(context.Background(), tt.keyName)
+
+			if tt.wantErr != nil {
+				require.Error(t, err)
+				assert.ErrorIs(t, err, tt.wantErr)
+				if tt.wantErrContains != "" {
+					assert.Contains(t, err.Error(), tt.wantErrContains)
+				}
+				assert.Nil(t, created)
+				return
+			}
+
+			require.NoError(t, err)
+			require.NotNil(t, created)
+			assert.Equal(t, strings.TrimSpace(tt.keyName), created.Name)
+			assert.Equal(t, 42, created.ID)
+			assert.False(t, created.CreatedAt.IsZero())
+		})
+	}
+}
+
+func TestService_Get(t *testing.T) {
+	found := mustWidget(t, "Alpha", 7)
+
+	tests := []struct {
+		name      string
+		setupMock func(*mocks.MockRepository)
+		wantErr   error
+	}{
+		{
+			name: "success - found",
+			setupMock: func(m *mocks.MockRepository) {
+				m.EXPECT().
+					FindByID(mock.Anything, 7).
+					Return(found, nil)
+			},
+		},
+		{
+			name: "error - not found",
+			setupMock: func(m *mocks.MockRepository) {
+				m.EXPECT().
+					FindByID(mock.Anything, 7).
+					Return(nil, widget.ErrWidgetNotFound)
+			},
+			wantErr: widget.ErrWidgetNotFound,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mockRepo := mocks.NewMockRepository(t)
+			if tt.setupMock != nil {
+				tt.setupMock(mockRepo)
+			}
+
+			svc := widget.NewService(mockRepo)
+			got, err := svc.Get(context.Background(), 7)
+
+			if tt.wantErr != nil {
+				require.Error(t, err)
+				assert.ErrorIs(t, err, tt.wantErr)
+				assert.Nil(t, got)
+				return
+			}
+
+			require.NoError(t, err)
+			assert.Equal(t, 7, got.ID)
+			assert.Equal(t, "Alpha", got.Name)
+		})
+	}
+}

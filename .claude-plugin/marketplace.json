@@ -1,0 +1,18 @@
+{
+  "name": "aristorinjuang",
+  "owner": {
+    "name": "Aristo Rinjuang",
+    "url": "https://aristorinjuang.com"
+  },
+  "description": "Aristo Rinjuang's agent skills, as an installable plugin marketplace.",
+  "plugins": [
+    {
+      "name": "aristorinjuang-skills",
+      "source": "./",
+      "version": "1.0.0",
+      "description": "DDD end-to-end, Go in house style, OWASP Top 10 penetration testing, and smoke/sanity/regression QA.",
+      "category": "engineering",
+      "keywords": ["ddd", "go", "golang", "pentest", "security", "qa", "testing"]
+    }
+  ]
+}
