@@ -4,6 +4,9 @@
 # Works for any released version, including legacy ones (the checksum feed
 # is fetched with include=all).
 #
+# Run by the USER. An agent only previews it with --dry-run (no network, no
+# writes) and prints the real command — see references/install.md.
+#
 # Usage:
 #   scripts/install-go.sh <go1.27.5> [--dry-run]
 #

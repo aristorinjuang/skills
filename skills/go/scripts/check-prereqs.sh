@@ -96,7 +96,10 @@ if [ "$JSON" = 0 ]; then
     printf '  go:        %s\n' "$(go version 2>/dev/null)"
     printf '  bundled:   %s\n' "$(GOTOOLCHAIN=local go version 2>/dev/null)"
     for var in GOROOT GOPATH GOTOOLCHAIN GOPROXY; do
-      printf '  %-11s %s\n' "$var" "$(go env "$var" 2>/dev/null)"
+      val="$(go env "$var" 2>/dev/null)"
+      # A proxy URL may embed credentials: never print them.
+      [ "$var" = GOPROXY ] && val="$(printf '%s' "$val" | sed -E 's#://[^/@]+@#://[redacted]@#g')"
+      printf '  %-11s %s\n' "$var" "$val"
     done
   else
     printf '  go: not found on PATH\n'

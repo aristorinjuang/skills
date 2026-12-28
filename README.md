@@ -2,23 +2,23 @@
 
 [![skills.sh](https://skills.sh/b/aristorinjuang/skills)](https://skills.sh/aristorinjuang/skills)
 
-My [Agent Skills](https://agentskills.io/) in one collection repo: **DDD** end-to-end, **Go** in house style, **pentest** (OWASP Top 10), and **QA** (smoke / sanity / regression). They are designed to compose — the DDD skill's artifacts feed the Go, pentest, and QA skills — so they live together and link to each other here.
+My [Agent Skills](https://agentskills.io/) in one collection repo: **DDD** end-to-end, **Go** in house style (with a read-only `/go-code-review`), **pentest** (OWASP Top 10), and **QA** (smoke / sanity / regression). They are designed to compose — the DDD skill's artifacts feed the Go, pentest, and QA skills — so they live together and link to each other here.
 
 ## The skills
 
 | Skill | What it does | Entry points |
 |---|---|---|
 | [`ddd`](skills/ddd/SKILL.md) | Domain-Driven Design end-to-end: decides whether a project warrants DDD at all, then models and implements it; can also recover the as-is domain model from an existing codebase (`extract`) | lifecycle by default; `/ddd extract` (or `/ddd-extract` in OpenCode) on explicit request |
-| [`go`](skills/go/SKILL.md) | Install/switch Go versions and write, test, benchmark, and modernize Go in house style (file-layout contract, embedding OOP, sentinel errors, table-driven Testify tests, version-gated modern Go) | install / tools / new project / code (default) / tests / modernize |
+| [`go`](skills/go/SKILL.md) | Install/switch Go versions and write, test, benchmark, and modernize Go in house style (file-layout contract, embedding OOP, sentinel errors, table-driven Testify tests, version-gated modern Go); review a change read-only before it is pushed | install / tools / new project / code (default) / tests / modernize / review (`/go-code-review` in OpenCode) |
 | [`pentest`](skills/pentest/SKILL.md) | OWASP Top 10 (2025) penetration test of an API end-to-end — business first, user-tier ladder, tracked report with hardening reminders; never production | `/pentest` in OpenCode, or "run the pentest" |
 | [`qa`](skills/qa/SKILL.md) | Smoke, sanity, and regression QA end-to-end on a testing environment: prerequisites and models first, planner/executor subagents, API + UI checks as named personas; never production | `/smoke-test`, `/sanity-test`, `/regression-test` in OpenCode, or plain words |
 
 ## How they fit together
 
 - **`ddd` produces the domain model** (`docs/domain-context.md`, `docs/ubiquitous-language.md`, `docs/bounded-context-*.md`, class diagrams, context map) that the other skills read: `pentest` turns ownership rules and invariants into attack cases (IDOR first among them), and `qa` turns journeys and state machines into test cases.
-- **`go` implements** — its tactical DDD (aggregates, value objects, repositories in Go) hands all strategic modeling back to the [`ddd`](skills/ddd/SKILL.md) skill.
-- **`qa` tests functionally; `pentest` attacks.** Authorization checks are QA's functional job; deep exploitation is the [`pentest`](skills/pentest/SKILL.md) skill's. The two keep separate ledgers (`QA-F-###` vs `PT-`/`REC-`) under `docs/qa-reports/` and `docs/pentest-reports/`.
-- A typical chain: `ddd` (model) → `go` (implement test-first) → `qa` (verify as personas) → `pentest` (attack as personas).
+- **`go` implements and reviews** — its tactical DDD (aggregates, value objects, repositories in Go) hands all strategic modeling back to the [`ddd`](skills/ddd/SKILL.md) skill, and `/go-code-review` checks a change against that model, the house style, and the OWASP Top 10 before it is pushed — by reading, never by contacting a running system.
+- **`qa` tests functionally; `pentest` attacks.** Authorization checks are QA's functional job; deep exploitation is the [`pentest`](skills/pentest/SKILL.md) skill's. The two keep separate ledgers (`QA-F-###` vs `PT-`/`REC-`) under `docs/qa-reports/` and `docs/pentest-reports/`. Code review keeps its own (`CR-###` under `docs/code-reviews/`).
+- A typical chain: `ddd` (model) → `go` (implement test-first) → `go` (review before push) → `qa` (verify as personas) → `pentest` (attack as personas).
 
 ## Install
 
@@ -43,9 +43,9 @@ claude plugin install aristorinjuang-skills@aristorinjuang
 
 Also usable as a plugin marketplace by Codex and Copilot (`.claude-plugin/marketplace.json`); the `skills` CLI reads `.claude-plugin/plugin.json` too.
 
-### OpenCode commands: `/ddd-extract`, `/pentest`, `/smoke-test`, `/sanity-test`, `/regression-test`
+### OpenCode commands: `/ddd-extract`, `/go-code-review`, `/pentest`, `/smoke-test`, `/sanity-test`, `/regression-test`
 
-The `ddd`, `pentest`, and `qa` skills bundle OpenCode command files, but `npx skills add` installs only skill folders — and OpenCode discovers commands solely in `~/.config/opencode/commands/` (global) and `<project>/.opencode/commands/` (project), never inside a skill folder. So after installing, register the commands one of two ways:
+The `ddd`, `go`, `pentest`, and `qa` skills bundle OpenCode command files, but `npx skills add` installs only skill folders — and OpenCode discovers commands solely in `~/.config/opencode/commands/` (global) and `<project>/.opencode/commands/` (project), never inside a skill folder. So after installing, register the commands one of two ways:
 
 **1. The installer script** — from a checkout of this repo; it finds the skills next to itself, in the project's `.agents/skills/`, or globally under `~/.agents/skills/`:
 
@@ -63,11 +63,12 @@ It never clobbers a differing command file without `--force` (identical files ar
 ```bash
 mkdir -p <project>/.opencode/commands
 cp <project>/.agents/skills/ddd/commands/ddd-extract.md <project>/.opencode/commands/
+cp <project>/.agents/skills/go/commands/go-code-review.md <project>/.opencode/commands/
 cp <project>/.agents/skills/pentest/commands/pentest.md <project>/.opencode/commands/
 cp <project>/.agents/skills/qa/commands/{smoke-test,sanity-test,regression-test}.md <project>/.opencode/commands/
 ```
 
-For a global install (`npx skills add -g …`), use `~/.agents/skills/…` as the source and `~/.config/opencode/commands/` as the target instead. The command files are copies — re-register them after updating the skills. And if you start by plain words ("run a smoke test"), the `ddd`/`qa`/`pentest` skills themselves offer to copy their command files in (one-line consent, project scope) before continuing. On agents without OpenCode commands, plain words do the same thing.
+For a global install (`npx skills add -g …`), use `~/.agents/skills/…` as the source and `~/.config/opencode/commands/` as the target instead. The command files are copies — re-register them after updating the skills. And if you start by plain words ("run a smoke test", "review my changes"), the `ddd`/`go`/`qa`/`pentest` skills themselves offer to copy their command files in (one-line consent, project scope) before continuing. On agents without OpenCode commands, plain words do the same thing.
 
 ## Repository structure
 
@@ -77,7 +78,7 @@ scripts/
   install-commands.sh   copy the OpenCode command files (above)
 skills/
   ddd/                  SKILL.md · commands/ · references/ · templates/
-  go/                   SKILL.md · references/ · templates/ · scripts/ · assets/
+  go/                   SKILL.md · commands/ · references/ · templates/ · scripts/ · assets/
   pentest/              SKILL.md · commands/ · references/ · scripts/ · templates/ · assets/
   qa/                   SKILL.md · commands/ · references/ · scripts/ · templates/ · assets/
 ```
@@ -147,13 +148,16 @@ What makes it different:
 - **Concurrency that terminates.** Bounded fan-out, cancellable pipelines, race-free shared state — verified with `-race`, `testing/synctest`, and leak assertions.
 - **Tests that mean something.** Table-driven, `<pkg>_test` packages, sentinel `wantErr error` with `assert.ErrorIs`, mockery-generated mocks, `require` then `assert` — plus a checklist of the exact syntax and semantics traps that make AI-written tests fail to compile or lie.
 - **Modern Go, version-gated.** `range n`, `slices`/`maps`, `wg.Go`, `b.Loop()`, `new(expr)` — each suggested only when the module's `go` directive supports it, and applied with `go fix` (Go 1.26+) or the pinned standalone modernize command.
-- **Locked-down installs.** The agent detects, downloads, checksum-verifies, and extracts into `~/sdk` — but never runs `sudo`, never edits shell files, and never touches a credential. The two privileged commands are printed for you to run. (See `references/install.md` for the agent/user split.)
+- **Locked-down installs — and the agent never changes the machine.** It detects what is installed, previews an install with `--dry-run`, and prints the exact commands for you to run: the checksum-verified download into `~/sdk` (`scripts/install-go.sh`), `go env -w`, the `/usr/local/go` symlink, the `PATH` snippet, pinned `go install …@version`. No `sudo`, no shell-file edits, no credential ever passes through the agent. (See `references/install.md` for the agent/user split.)
+- **Review before push, read-only.** `/go-code-review` computes the scope (uncommitted changes first, else commits not yet pushed, else not yet merged), runs the gates in check mode, and has a frontier-model reviewer subagent read the change three ways — domain conformance when a DDD model exists, bugs and test quality, OWASP Top 10 security weaknesses. It writes a findings report and a `CR-###` ledger under `docs/code-reviews/` and changes nothing else: no code, no Git state, no credential value ever read or printed.
 
-When to use: **install / switch** Go versions (`~/sdk` + symlink); **tools** — pin `golangci-lint`, `govulncheck`, `mockery`, `gopls`, `dlv`, `task`, `benchstat`; **new project** (`/go new`) — scaffold `go.mod`, the package grammar, Makefile/Taskfile, lint and mock configs, CI; **code** (default) — write or refactor `.go` files test-first; **tests / benchmarks**; **modernize / audit** — version-gated rewrites, hunting AI-smell tells. The workflow: orient (project contract, `go.mod` version, one exemplar per layer) → Red (failing table test first) → Green + Refactor → verify (`gofmt` → vet/lint/stylecheck → targeted `go test` → race only for concurrency → `go fix` clean → `govulncheck`; never `go build` as proof) → report.
+When to use: **install / switch** Go versions (`~/sdk` + symlink); **tools** — pin `golangci-lint`, `govulncheck`, `mockery`, `gopls`, `dlv`, `task`, `benchstat`; **new project** (`/go new`) — scaffold `go.mod`, the package grammar, Makefile/Taskfile, lint and mock configs, CI; **code** (default) — write or refactor `.go` files test-first; **tests / benchmarks**; **modernize / audit** — version-gated rewrites, hunting AI-smell tells; **review** (`/go-code-review`) — before you push or merge. The workflow: orient (project contract, `go.mod` version, one exemplar per layer) → Red (failing table test first) → Green + Refactor → verify (`gofmt` → vet/lint/stylecheck → targeted `go test` → race only for concurrency → `go fix` clean → `govulncheck`; never `go build` as proof) → report.
 
 ```
 skills/go/
   SKILL.md                        entry points + safety rules (name: go)
+  commands/
+    go-code-review.md             the OpenCode /go-code-review command (review entry point)
   references/
     install.md                    ~/sdk + symlink method, switching, toolchains, private modules
     tooling.md                    pinned tools, go fix vs standalone modernize, Makefile/CI recipes
@@ -165,17 +169,23 @@ skills/go/
     bdd.md                        Godog acceptance journeys (load only for BDD work)
     benchmarking.md               b.Loop(), benchstat, pprof
     modern-go.md                  version-gated rewrite table
+    review.md                     /go-code-review: scope, read-only gates, reviewer, passes, report
+    review-security.md            the security pass lens: OWASP Top 10:2025 read in Go
   templates/
     types.go.tmpl  repository.go.tmpl  service.go.tmpl  service_test.go.tmpl
     handler.go.tmpl  handler_test.go.tmpl  benchmark_test.go.tmpl
     Makefile.tmpl  Taskfile.yml.tmpl  .golangci.yml.tmpl  .mockery.yml.tmpl
     ci.yml.tmpl  AGENTS.md.tmpl  agents-pointer.md.tmpl
+    review-report.md  review-findings-ledger.md
   scripts/
     latest-go.sh                  daily latest-Go check (once per day per machine)
     check-prereqs.sh              detect-only environment report
-    install-go.sh                 verified download into ~/sdk (user runs the symlink step)
+    install-go.sh                 verified download into ~/sdk (the user runs it; the agent prints it)
     switch-go-version.sh          verify + print switch commands (changes nothing)
     new-project.sh                scaffold from templates/, then verify
+    review-scope.sh               what a review covers — read-only git, SHAs and dates only
+    new-review.sh                 scaffold docs/code-reviews/ and print the next CR- id
+    redact.sh                     mask credential-like values in review reports
     stylecheck/                   self-contained layout + size checker (stdlib only)
   assets/
     examples/solid-shapes/        runnable SOLID example, one file per object
@@ -184,6 +194,40 @@ skills/go/
 ```
 
 Script behaviour is tested on Linux (including failure branches via fake binaries); the macOS branches (`shasum`, `uname` mapping) are untested.
+
+### `/go-code-review` in OpenCode
+
+| Invocation | What happens |
+|---|---|
+| `/go-code-review` | Review the uncommitted changes; if there are none, the commits not yet pushed; if none, the commits not yet merged |
+| `/go-code-review branch` | Everything since the fork point with the upstream (or default branch), uncommitted changes included |
+| `/go-code-review origin/main` · `/go-code-review a1b2c3..HEAD` | An explicit base or range |
+| `/go-code-review static` · `/go-code-review offline` | Run only the gates that execute nothing · download nothing |
+| `/go-code-review model provider/model` | Skip the model question |
+| `/go-code-review status` | Ledger summary — open findings by severity — change nothing |
+| `/go-code-review focus on the auth middleware` | Free text = instructions for this review |
+
+One question round precedes every run — the reviewer model (shortlisted from your available models, frontier preferred) and the gates (the exact commands, what they would download). Untracked files are reviewed; generated, vendored, binary, and credential-looking files are left out of the reading and listed. For changes you did not author, choose `static offline` and confirm the gate list before anything runs.
+
+Where reviews live:
+
+```
+docs/code-reviews/
+├── findings-ledger.md       every CR-### finding, with its status
+└── review-YYYYMMDD-HHMM.md  one report per review (-02 for a second in the same minute)
+```
+
+To mark a finding fixed, change its status in the ledger to `Fixed (pending verification)` — or just tell the agent which IDs you fixed. The next review that covers that code verifies it and sets `Verified fixed` or `Reopened`.
+
+### Security audits on skills.sh
+
+Each skill is listed with routine audits by Gen Agent Trust Hub, Socket, and Snyk, and the `go` skill is written to pass all three: the agent never changes the machine (install commands are printed, not run), a review never reads or prints a credential value, commit messages are never read (the scope records SHAs and dates only), the security lens is prose without payloads, and every OWASP reference is a pointer for the report's reader — nothing is fetched during a review. Before publishing a change to a skill, run Snyk's scanner yourself and iterate until it reports no findings:
+
+```bash
+uvx snyk-agent-scan@latest skills/go/SKILL.md   # needs a free SNYK_TOKEN; pass the skill path explicitly
+```
+
+Socket and Gen re-run on the registry; check `skills.sh/aristorinjuang/skills/go/security/*` after a push.
 
 Attribution: the install method and the OOP-in-Go pillars come from the author's articles ([Install Go](https://aristorinjuang.com/install-go/), [Object-Oriented Programming in Go](https://aristorinjuang.com/object-oriented-programming-in-go/)); the style and testing rules are generalized from the author's production Go codebase; the tactical DDD shapes adapt the [`ddd` skill](skills/ddd/SKILL.md) in this collection. Tool pins are tested versions from production use unless noted.
 

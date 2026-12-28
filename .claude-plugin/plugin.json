@@ -1,7 +1,7 @@
 {
   "name": "aristorinjuang-skills",
   "version": "1.0.0",
-  "description": "Aristo Rinjuang's agent skills: Domain-Driven Design end-to-end, Go in house style, OWASP Top 10 penetration testing, and smoke/sanity/regression QA.",
+  "description": "Aristo Rinjuang's agent skills: Domain-Driven Design end-to-end, Go in house style with a read-only code review, OWASP Top 10 penetration testing, and smoke/sanity/regression QA.",
   "author": {
     "name": "Aristo Rinjuang",
     "url": "https://aristorinjuang.com"
@@ -9,7 +9,7 @@
   "homepage": "https://github.com/aristorinjuang/skills",
   "repository": "https://github.com/aristorinjuang/skills",
   "license": "MIT",
-  "keywords": ["ddd", "go", "golang", "pentest", "security", "qa", "testing"],
+  "keywords": ["ddd", "go", "golang", "code-review", "pentest", "security", "qa", "testing"],
   "skills": [
     "./skills/ddd",
     "./skills/go",

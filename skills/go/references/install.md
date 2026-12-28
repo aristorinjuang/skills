@@ -7,16 +7,18 @@ re-pointing the link — no reinstalls, no PATH surgery per version.
 
 ## Who runs what (read this first)
 
-An agent must never change host-level configuration on its own. Split every
-install into agent work (user-level, reversible, after the user's consent) and
-user work (privileged or shell-level, printed for the user to run and verify).
+An agent never changes the machine. Every install splits into **agent work**
+— detection and explanation, all read-only — and **user work**: every command
+that downloads, writes outside the project, or changes a setting is printed
+for the user to run and verify.
 
-| Step | Agent may run (after consent) | Only the user runs |
+| Step | Agent may run (read-only) | Only the user runs |
 |---|---|---|
-| Detect existing Go installs and tools | yes — read-only | — |
-| Download + SHA-256-verify an archive from `go.dev/dl` | yes | — |
-| Extract into `~/sdk/goX.Y.Z` | yes | — |
-| `go env -w GOPRIVATE=…` / `GOTOOLCHAIN=…` (host patterns only, no secrets) | after consent | — |
+| Detect existing Go installs and tools | yes — `scripts/check-prereqs.sh` | — |
+| Preview an install | yes — `scripts/install-go.sh <version> --dry-run` (no network, no writes) | — |
+| Download + SHA-256-verify an archive from `go.dev/dl`, extract into `~/sdk/goX.Y.Z` | **never** — it prints `scripts/install-go.sh <version>` | yes |
+| `go env -w GOPRIVATE=…` / `GOTOOLCHAIN=…` (host patterns only, no secrets) | **never** — it prints the command | yes |
+| `go install <official-module>@<version>` for personal tools | **never** — it prints the pinned command | yes |
 | Create/edit the link at `/usr/local/go` (`sudo ln …`) | **never** | yes — command is printed |
 | Shell startup files (`.bash_profile`, `.zprofile`, `.zshrc`) | **never** | yes — snippet is printed |
 | Windows System Variables / `GOROOT` GUI settings | **never** | yes — steps are printed |
@@ -42,17 +44,18 @@ managers (Homebrew, mise, asdf) when present. Then reason about what you found:
 
 Useful read-only probes: `command -v go`, `go version`,
 `GOTOOLCHAIN=local go version` (the *bundled* toolchain, ignoring any
-`go`/`toolchain` lines), `go env GOROOT GOPATH GOTOOLCHAIN GOPROXY GOSUMDB`.
+`go`/`toolchain` lines), `go env GOROOT GOPATH GOTOOLCHAIN GOPRIVATE GOSUMDB`.
 
 ## 2. Install one version into `~/sdk`
 
-Preferred path — the bundled script does exactly this, with consent:
+Print this command for the user to run — preview it yourself first with
+`--dry-run`, which is read-only:
 
 ```bash
 scripts/install-go.sh go1.27.5        # add --dry-run to preview
 ```
 
-What it does, and what to do by hand if you prefer explicit commands:
+What it does, so you can explain it (and what to do by hand instead):
 
 1. Pick the artifact for your OS/arch from the stable releases at
    `https://go.dev/dl/` (for example `go1.27.5.linux-amd64.tar.gz`;
@@ -80,9 +83,10 @@ What it does, and what to do by hand if you prefer explicit commands:
    ```
 
 Alternative when a working `go` already exists: the official version wrapper
-(`golang.org/dl/goX.Y.Z`) downloads that toolchain into `~/sdk/goX.Y.Z` for
-you. It is a one-time bootstrap from the Go project itself; everything
-project-side in this skill stays pinned (see `references/tooling.md`).
+(`golang.org/dl/goX.Y.Z`) downloads that toolchain into `~/sdk/goX.Y.Z` —
+the user runs it; print the `go install` and `goX.Y.Z download` commands. It is
+a one-time bootstrap from the Go project itself; everything project-side in
+this skill stays pinned (see `references/tooling.md`).
 
 ## 3. Point `/usr/local/go` at the version (user runs)
 
@@ -148,7 +152,8 @@ people who just repointed the symlink:
 - `GOTOOLCHAIN=local` disables switching entirely (the command refuses
   projects requiring a newer Go). `go env -w GOTOOLCHAIN=go1.27.5+auto` makes
   a given version the default floor — equivalent to replacing the bundled
-  toolchain for switching purposes.
+  toolchain for switching purposes. It is a user-run command: print it, never
+  run it.
 - Debug any mystery with `GODEBUG=toolchaintrace=1 go version` (Go 1.24+):
   it prints exactly why the toolchain it picked was picked.
 
@@ -160,12 +165,12 @@ these — that is the point of the ordering.
 1. **SSH instead of HTTPS (recommended).** The user adds a git URL rewrite
    (or clones with SSH URLs) so module fetches use their existing SSH keys /
    agent. No credential values ever enter a command line or chat.
-2. **`GOPRIVATE` host patterns.** After consent, the agent may run e.g.
+2. **`GOPRIVATE` host patterns.** The agent prints, for the user to run, e.g.
    `go env -w GOPRIVATE=github.com/myorg/*,gitlab.com/myorg/*` (host/path
    patterns only — they contain no secrets). `GOPRIVATE` already implies
-   no-proxy and no-sumdb for matching paths; set `GONOSUMDB`/`GONOPROXY`
-   separately only for patterns `GOPRIVATE` does not cover. Verify with
-   `go env GOPRIVATE`.
+   no-proxy and no-sumdb for matching paths; suggest `GONOSUMDB`/`GONOPROXY`
+   separately only for patterns `GOPRIVATE` does not cover. Verify afterwards
+   with the read-only `go env GOPRIVATE`.
 3. **Credential file — user-created only.** As a fallback the user may create
    `~/.netrc` (`_netrc` on Windows) in their own editor:
 
@@ -177,9 +182,10 @@ these — that is the point of the ordering.
 
    The agent must not create, read, echo, or validate this file. The user
    types the value locally where the agent cannot see it.
-4. **`GOINSECURE` — last resort.** `go env -w GOINSECURE="myhost.example"` for
-   an internal host that cannot do HTTPS. Warn the user plainly: fetches to
-   that host lose transport security. Prefer fixing the host.
+4. **`GOINSECURE` — last resort.** Print `go env -w GOINSECURE="myhost.example"`
+   for the user to run, for an internal host that cannot do HTTPS. Warn the
+   user plainly: fetches to that host lose transport security. Prefer fixing
+   the host.
 
 Two traps worth knowing: toolchain downloads do **not** follow
 `GOPRIVATE`/`GONOSUMDB` patterns, and they fail when checksum verification is
@@ -200,8 +206,8 @@ so same-day sessions reuse it without a network call (`--force`
 re-checks now). Exit 1 means an update exists; the script prints the
 offer text. Never bump unasked:
 
-- **Machine:** `scripts/install-go.sh <latest>`, then the user switches
-  with `scripts/switch-go-version.sh <latest>` (section 5).
+- **Machine:** print `scripts/install-go.sh <latest>` for the user, then
+  `scripts/switch-go-version.sh <latest>` (section 5).
 - **Project:** `go get go@<latest>` (updates the `go` and `toolchain`
   lines), `go mod tidy`, full tests, `make vulncheck`, and update the
   `GOTOOLCHAIN_VERSION` pins in Makefile/Taskfile to match. Patch bumps

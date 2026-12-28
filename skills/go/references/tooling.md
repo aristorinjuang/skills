@@ -2,7 +2,9 @@
 
 Loaded for the **tools** entry point (and whenever a Makefile/CI recipe is
 involved). Run `scripts/check-prereqs.sh` to see what is already present;
-install nothing without the user's consent, and always with a pinned version.
+install nothing yourself — print the pinned command for the user to run
+(`references/install.md`, "Who runs what"), and make sure it carries a pinned
+version.
 
 ## The two rules
 
@@ -11,8 +13,9 @@ install nothing without the user's consent, and always with a pinned version.
    (or Taskfile) next to the target, so CI, a teammate's machine, and your
    machine run byte-identical analyzers. This also bypasses stale binaries
    elsewhere on `PATH`.
-2. **Personal tools install pinned too:** `go install <official-module>@<version>`.
-   Never `@latest` in project automation. `@latest` floats: one tool's
+2. **Personal tools install pinned too:** `go install <official-module>@<version>`
+   — a command the user runs; the agent prints it. Never `@latest` in project
+   automation. `@latest` floats: one tool's
    release can break `go install …@latest` for unrelated tools overnight.
    Pin, then bump deliberately (one tool at a time, re-run the gates).
 

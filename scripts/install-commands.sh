@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # install-commands.sh — copy the OpenCode command files bundled with the
-# pentest and qa skills into an OpenCode commands directory.
+# ddd, go, pentest and qa skills into an OpenCode commands directory.
 #
 # Usage:
 #   scripts/install-commands.sh [--project [<dir>] | --project=<dir>]
@@ -70,7 +70,7 @@ fi
 # .agents/skills (or .claude/skills), the current directory's, and finally
 # the global ~/.agents/skills (or ~/.claude/skills). A repo root passed
 # explicitly is adjusted to its skills/ subfolder below.
-has_commands() { [ -f "$1/pentest/commands/pentest.md" ] || [ -f "$1/qa/commands/smoke-test.md" ] || [ -f "$1/ddd/commands/ddd-extract.md" ]; }
+has_commands() { [ -f "$1/pentest/commands/pentest.md" ] || [ -f "$1/qa/commands/smoke-test.md" ] || [ -f "$1/ddd/commands/ddd-extract.md" ] || [ -f "$1/go/commands/go-code-review.md" ]; }
 
 if [ -z "$SKILLS_DIR" ]; then
   CANDIDATES="$SCRIPT_DIR/../skills"
@@ -98,6 +98,7 @@ fi
 
 # source (relative to the skills dir) | destination basename
 PAIRS="ddd/commands/ddd-extract.md ddd-extract.md
+go/commands/go-code-review.md go-code-review.md
 pentest/commands/pentest.md pentest.md
 qa/commands/smoke-test.md smoke-test.md
 qa/commands/sanity-test.md sanity-test.md
