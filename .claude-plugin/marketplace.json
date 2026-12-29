@@ -9,10 +9,10 @@
     {
       "name": "aristorinjuang-skills",
       "source": "./",
-      "version": "1.0.0",
-      "description": "DDD end-to-end, Go in house style with a read-only code review, OWASP Top 10 penetration testing, and smoke/sanity/regression QA.",
+      "version": "1.1.0",
+      "description": "DDD end-to-end, Go in house style with a read-only code review, OWASP Top 10 penetration testing, smoke/sanity/regression QA, and front-end web (base.css + app.css foundation, Tailwind-vs-CSS and framework decisions, measurable + vision UI tests).",
       "category": "engineering",
-      "keywords": ["ddd", "go", "golang", "code-review", "pentest", "security", "qa", "testing"]
+      "keywords": ["ddd", "go", "golang", "code-review", "pentest", "security", "qa", "testing", "css", "front-end", "web", "tailwind", "typescript", "vue", "react", "angular", "ui-tests"]
     }
   ]
 }

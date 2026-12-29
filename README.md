@@ -2,7 +2,7 @@
 
 [![skills.sh](https://skills.sh/b/aristorinjuang/skills)](https://skills.sh/aristorinjuang/skills)
 
-My [Agent Skills](https://agentskills.io/) in one collection repo: **DDD** end-to-end, **Go** in house style (with a read-only `/go-code-review`), **pentest** (OWASP Top 10), and **QA** (smoke / sanity / regression). They are designed to compose — the DDD skill's artifacts feed the Go, pentest, and QA skills — so they live together and link to each other here.
+My [Agent Skills](https://agentskills.io/) in one collection repo: **DDD** end-to-end, **Go** in house style (with a read-only `/go-code-review`), **pentest** (OWASP Top 10), **QA** (smoke / sanity / regression), and **web** front-end (foundation-first `base.css` + `app.css`, stack decisions, UI tests). They are designed to compose — the DDD skill's artifacts feed the Go, pentest, web, and QA skills — so they live together and link to each other here.
 
 ## The skills
 
@@ -12,13 +12,15 @@ My [Agent Skills](https://agentskills.io/) in one collection repo: **DDD** end-t
 | [`go`](skills/go/SKILL.md) | Install/switch Go versions and write, test, benchmark, and modernize Go in house style (file-layout contract, embedding OOP, sentinel errors, table-driven Testify tests, version-gated modern Go); review a change read-only before it is pushed | install / tools / new project / code (default) / tests / modernize / review (`/go-code-review` in OpenCode) |
 | [`pentest`](skills/pentest/SKILL.md) | OWASP Top 10 (2025) penetration test of an API end-to-end — business first, user-tier ladder, tracked report with hardening reminders; never production | `/pentest` in OpenCode, or "run the pentest" |
 | [`qa`](skills/qa/SKILL.md) | Smoke, sanity, and regression QA end-to-end on a testing environment: prerequisites and models first, planner/executor subagents, API + UI checks as named personas; never production | `/smoke-test`, `/sanity-test`, `/regression-test` in OpenCode, or plain words |
+| [`web`](skills/web/SKILL.md) | Website/web-app front-end end-to-end: foundation first (`base.css` reset + typography, then `app.css`), font/icon/image budgets, Tailwind-vs-CSS and framework decisions, Figma slicing (`/web-slicing`), then measurable + vision UI tests and a Lighthouse gate until clean | new project / style / build (default) / slicing (`/web-slicing`) / ui-test (`/web-ui-test`) / pagespeed (`/web-improve-pagespeed`) in OpenCode |
 
 ## How they fit together
 
 - **`ddd` produces the domain model** (`docs/domain-context.md`, `docs/ubiquitous-language.md`, `docs/bounded-context-*.md`, class diagrams, context map) that the other skills read: `pentest` turns ownership rules and invariants into attack cases (IDOR first among them), and `qa` turns journeys and state machines into test cases.
 - **`go` implements and reviews** — its tactical DDD (aggregates, value objects, repositories in Go) hands all strategic modeling back to the [`ddd`](skills/ddd/SKILL.md) skill, and `/go-code-review` checks a change against that model, the house style, and the OWASP Top 10 before it is pushed — by reading, never by contacting a running system.
 - **`qa` tests functionally; `pentest` attacks.** Authorization checks are QA's functional job; deep exploitation is the [`pentest`](skills/pentest/SKILL.md) skill's. The two keep separate ledgers (`QA-F-###` vs `PT-`/`REC-`) under `docs/qa-reports/` and `docs/pentest-reports/`. Code review keeps its own (`CR-###` under `docs/code-reviews/`).
-- A typical chain: `ddd` (model) → `go` (implement test-first) → `go` (review before push) → `qa` (verify as personas) → `pentest` (attack as personas).
+- **`web` builds the front-end; `qa` gates it.** The web skill slices designs and builds UI to the house foundation, then runs its builder UI-test loop (measurable audit + vision review, fix until clean). Formal, recorded UI regression — baselines, persona runs, release gates — hands off to [`qa`](skills/qa/SKILL.md). DDD journeys/personas feed both: web builds the screens, qa verifies them as personas.
+- A typical chain: `ddd` (model) → `go` (implement test-first) → `web` (build the UI) → `go` (review before push) → `qa` (verify as personas) → `pentest` (attack as personas).
 
 ## Install
 
@@ -43,9 +45,9 @@ claude plugin install aristorinjuang-skills@aristorinjuang
 
 Also usable as a plugin marketplace by Codex and Copilot (`.claude-plugin/marketplace.json`); the `skills` CLI reads `.claude-plugin/plugin.json` too.
 
-### OpenCode commands: `/ddd-extract`, `/go-code-review`, `/pentest`, `/smoke-test`, `/sanity-test`, `/regression-test`
+### OpenCode commands: `/ddd-extract`, `/go-code-review`, `/pentest`, `/smoke-test`, `/sanity-test`, `/regression-test`, `/web-ui-test`, `/web-slicing`, `/web-improve-pagespeed`
 
-The `ddd`, `go`, `pentest`, and `qa` skills bundle OpenCode command files, but `npx skills add` installs only skill folders — and OpenCode discovers commands solely in `~/.config/opencode/commands/` (global) and `<project>/.opencode/commands/` (project), never inside a skill folder. So after installing, register the commands one of two ways:
+The `ddd`, `go`, `pentest`, `qa`, and `web` skills bundle OpenCode command files, but `npx skills add` installs only skill folders — and OpenCode discovers commands solely in `~/.config/opencode/commands/` (global) and `<project>/.opencode/commands/` (project), never inside a skill folder. So after installing, register the commands one of two ways:
 
 **1. The installer script** — from a checkout of this repo; it finds the skills next to itself, in the project's `.agents/skills/`, or globally under `~/.agents/skills/`:
 
@@ -66,14 +68,17 @@ cp <project>/.agents/skills/ddd/commands/ddd-extract.md <project>/.opencode/comm
 cp <project>/.agents/skills/go/commands/go-code-review.md <project>/.opencode/commands/
 cp <project>/.agents/skills/pentest/commands/pentest.md <project>/.opencode/commands/
 cp <project>/.agents/skills/qa/commands/{smoke-test,sanity-test,regression-test}.md <project>/.opencode/commands/
+cp <project>/.agents/skills/web/commands/web-ui-test.md <project>/.opencode/commands/
+cp <project>/.agents/skills/web/commands/web-slicing.md <project>/.opencode/commands/
+cp <project>/.agents/skills/web/commands/web-improve-pagespeed.md <project>/.opencode/commands/
 ```
 
-For a global install (`npx skills add -g …`), use `~/.agents/skills/…` as the source and `~/.config/opencode/commands/` as the target instead. The command files are copies — re-register them after updating the skills. And if you start by plain words ("run a smoke test", "review my changes"), the `ddd`/`go`/`qa`/`pentest` skills themselves offer to copy their command files in (one-line consent, project scope) before continuing. On agents without OpenCode commands, plain words do the same thing.
+For a global install (`npx skills add -g …`), use `~/.agents/skills/…` as the source and `~/.config/opencode/commands/` as the target instead. The command files are copies — re-register them after updating the skills. And if you start by plain words ("run a smoke test", "review my changes", "check responsiveness", "slice this design", "check pagespeed"), the `ddd`/`go`/`qa`/`pentest`/`web` skills themselves offer to copy their command files in (one-line consent, project scope) before continuing. On agents without OpenCode commands, plain words do the same thing.
 
 ## Repository structure
 
 ```
-.claude-plugin/     marketplace.json + plugin.json (the 4 skills)
+.claude-plugin/     marketplace.json + plugin.json (the 5 skills)
 scripts/
   install-commands.sh   copy the OpenCode command files (above)
 skills/
@@ -81,6 +86,7 @@ skills/
   go/                   SKILL.md · commands/ · references/ · templates/ · scripts/ · assets/
   pentest/              SKILL.md · commands/ · references/ · scripts/ · templates/ · assets/
   qa/                   SKILL.md · commands/ · references/ · scripts/ · templates/ · assets/
+  web/                  SKILL.md · commands/ · references/ · templates/ · scripts/ · assets/
 ```
 
 ---
@@ -359,6 +365,58 @@ skills/qa/
 ```
 
 Scope — **In:** functional/API testing by default; web UI testing when a web front-end is reachable; mobile UI review through the user's runtime driver/device screenshots; smoke, sanity, and regression runs on dedicated local or staging environments. **Out:** production; shared development databases as test targets; security exploitation/pentesting (use the [`pentest`](skills/pentest/SKILL.md) skill); fixing code; load/stress testing unless explicitly scoped as a separate exercise.
+
+## `web` — website & web app front-end, foundation first
+
+[`web`](skills/web/SKILL.md) builds the front-end the way a site stays consistent: **typography and theme first** (`base.css` — reset + typography set once, element defaults, design tokens), then layouts and Atomic Design components (`app.css`). A page with no classes already reads correctly; classes only add brand. The `base.css` template is the modernization of the author's 2016 [aribase.css](https://aristorinjuang.com/aribase-css/) philosophy (one compact file, modern browsers only), rebuilt on `@layer`, `:where()`, tokens, `light-dark()`, and user-preference media queries.
+
+What makes it different:
+
+- **Budgets, enforced by audit.** 1–3 font families (default 2), weights 400/700, self-hosted woff2 (never a font CDN in production); one SVG icon family, `currentColor`, only the icons used; HTML entities over raw symbols; WebP/AVIF at proper sizes with dimensions. `assets/web-audit.js` measures all of it per page × viewport.
+- **Decisions, not defaults.** Tailwind vs hand-written CSS by use case (Figma-designed and content surfaces → CSS; undesignated internal UI → Tailwind may win; hybrid recipe included). Vanilla TypeScript vs Angular/React/Vue by app shape — always TypeScript for authored code, legacy JS adapted in its own idiom, plain-JS-by-contract surfaces respected.
+- **Designs are followed, not reinvented.** Figma (via MCP, with permission) → tokens → pixel-perfect, tracked in a slicing ledger that diffs the design on every run so new/changed components are caught automatically (`/web-slicing`, boxes/styles/pixels verified). No design → ask, or propose palette + scale and confirm before building.
+- **Project contract wins.** Existing stylesheet names, token vocabularies, formatter configs, template standards, and test literals outrank this skill; adoption is a ratchet, never a rewrite. Generated output is CSP-clean (no inline styles/handlers/scripts).
+- **UI tests after every visible change.** Measurable audit + vision-subagent screenshot review (model suggested from your available models, cost-effective OK, probe-passed) across 320/375/768/1280/1920 in light and dark — fix in the foundation and repeat until no Blocker/High remains. Recorded regression hands off to [`qa`](skills/qa/SKILL.md).
+- **Performance is a gate, then a loop.** A Lighthouse gate on the production build closes every build (mobile ≥ 90, 100 as a no-trade-off stretch); `/web-improve-pagespeed` measures deployed sites read-only (authorized, public pages, medians of 3 runs), fixes in code, and verifies after you deploy — optional CrUX field data via `--psi` with consent.
+- **Safe by construction.** Scripts detect and scaffold only: installs are printed pinned, never run; `--dry-run` everywhere; originals never overwritten by the image/minify helpers; credentials and `.env` values never read or printed; UI tests refuse production (the pagespeed flow is measurement-only).
+
+When to use: new website/web app front-end; slicing a Figma (or other) design to HTML/CSS; writing or fixing CSS/HTML; re-skinning a theme; choosing Tailwind vs CSS or a framework; checking responsiveness, typography consistency, or spacing.
+
+| Invocation | What happens |
+|---|---|
+| "new web project" | Orient → design gate → stack decisions → scaffold (`scripts/new-web.sh`) → foundation → build |
+| "slice this Figma design" / `/web-slicing <url>` | Permission → ledger diff → tokens/assets/components for new+changed nodes → three-layer pixel verification |
+| `/web-slicing verify` | Drift check only: re-export ledgered nodes, diff vs baseline + implementation, slice nothing |
+| `/web-ui-test` (OpenCode) | Builder loop: measurable + vision at every viewport until clean; never production |
+| `/web-ui-test <pages>` | Scope the loop to those pages |
+| `/web-improve-pagespeed <url>` | Authorize → baseline (median of 3) → triage `PS-###` → fix in code → you deploy → `verify` closes rows; read-only production loads only, `--psi` field data on consent |
+| "audit the front-end" | Read-only: prerequisites, audits, source lint, report — change nothing |
+
+Where the work lives: the project's own front-end files (its contracted names), with readable sources beside their minified twins; slicing runs keep `docs/slicing/` (state + ledger, git-ignored evidence) and performance runs keep `docs/ui-tests/` (`PS-###` ledger, git-ignored Lighthouse evidence). The skill ships templates (`base.css`, `app.css`, specimen `index.html`/`app.js`, `fonts.css`, slicing + performance ledgers), seven scripts (prereqs, scaffold, minify, WebP, HTML source lint, Lighthouse, slicing scaffold), and eleven references (base/app CSS, typography, icons/media, HTML, Tailwind-vs-CSS, framework choice, performance, UI tests, slicing, pagespeed).
+
+```
+skills/web/
+  SKILL.md                  frontmatter + house rules + workflow (incl. Lighthouse gate)
+  commands/                 web-ui-test · web-slicing · web-improve-pagespeed
+  references/               base-css · app-css · typography · icons-and-media · html
+                            tailwind-vs-css · framework-choice · performance · ui-tests
+                            slicing · pagespeed
+  templates/                base.css · app.css · index.html · app.js · fonts.css · README.md
+                            slicing-state · slicing-ledger · performance-ledger · pagespeed-report
+  assets/web-audit.js       measurable house-rule audit incl. payload budget (browser eval)
+  scripts/                  check-prereqs · new-web · minify-css · to-webp · check-html
+                            lighthouse · new-slicing
+```
+
+Scope — **In:** semantic HTML, CSS, vanilla/framework front-ends, CMS themes, responsive + dark-mode design, UI-test loops on local/staging, Figma slicing, production-build Lighthouse gates and read-only deployed-site measurement. **Out:** interactive production testing (use [`qa`](skills/qa/SKILL.md) on staging/local); backend/API work (use [`go`](skills/go/SKILL.md) and the API skills); replacing a project's contracted front-end conventions; deploying (always the user).
+
+Attribution: the foundation philosophy comes from the author's [Aribase.css](https://aristorinjuang.com/aribase-css/) and CSS/HTML/[slicing](https://aristorinjuang.com/slicing-html/)/[Tailwind](https://aristorinjuang.com/tailwindcss/) articles; reset/modernization references include normalize.css and its successor modern-normalize, BrowserUX.css, Josh Comeau's modern reset, and Matt Brictson's hand-written stylesheet (all MIT/public-domain as noted in `references/base-css.md`); formatting follows the WordPress CSS Coding Standards unless the project config says otherwise.
+
+Before publishing a change to any skill, run Snyk's scanner yourself and iterate until it reports no findings (needs a free `SNYK_TOKEN`):
+
+```bash
+uvx snyk-agent-scan@latest skills/web/SKILL.md
+```
 
 ## License
 

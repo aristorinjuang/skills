@@ -1,0 +1,67 @@
+/*
+ * fonts.css — self-hosted webfont pattern (optional)
+ *
+ * Ship fonts with the site; never load them from a third-party font CDN
+ * in production (performance, privacy, and availability all suffer).
+ * Serve woff2 only, subset to the scripts you ship, declare the weights
+ * you actually use, and preload the primary font weights in <head>:
+ *
+ *   <link rel="preload" href="/fonts/body-regular.woff2" as="font"
+ *         type="font/woff2" crossorigin>
+ *
+ * Keep the font license file beside the .woff2 files. This file is not
+ * linked by the specimen (index.html) — the specimen runs on the system
+ * stack, which needs no download at all. Copy the rules you need, point
+ * src at your files, and set --font-sans / --font-heading in app.css.
+ */
+
+/* Pattern A — two static weights (400 + 700), the default budget. */
+
+@font-face {
+	font-display: swap;
+	font-family: "Body Font";
+	font-style: normal;
+	font-weight: 400;
+	src: url("/fonts/body-regular.woff2") format("woff2");
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+2000-206F, U+20AC, U+2122;
+}
+
+@font-face {
+	font-display: swap;
+	font-family: "Body Font";
+	font-style: normal;
+	font-weight: 700;
+	src: url("/fonts/body-bold.woff2") format("woff2");
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+2000-206F, U+20AC, U+2122;
+}
+
+/* Pattern B — one variable file. The download is one file; the budget
+   becomes how many weights you actually use (keep it to 400 + 700,
+   plus at most one more the design truly needs). */
+
+@font-face {
+	font-display: swap;
+	font-family: "Body Variable";
+	font-style: normal;
+	font-weight: 100 900;
+	src: url("/fonts/body-variable.woff2") format("woff2");
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+2000-206F, U+20AC, U+2122;
+}
+
+/*
+ * CLS-safe fallback metrics (adjust per font with a metrics tool such
+ * as Capsize or fontaine; example values only — measure yours):
+ *
+ * @font-face {
+ * 	font-family: "Body Fallback";
+ * 	src: local("Arial");
+ * 	ascent-override: 90%;
+ * 	descent-override: 22%;
+ * 	line-gap-override: 0%;
+ * 	size-adjust: 100%;
+ * }
+ *
+ * :root {
+ * 	--font-sans: "Body Font", "Body Fallback", system-ui, sans-serif;
+ * }
+ */

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # install-commands.sh — copy the OpenCode command files bundled with the
-# ddd, go, pentest and qa skills into an OpenCode commands directory.
+# ddd, go, pentest, qa and web skills into an OpenCode commands directory.
 #
 # Usage:
 #   scripts/install-commands.sh [--project [<dir>] | --project=<dir>]
@@ -10,7 +10,7 @@
 #                       the current directory) for one project only
 #   --project=<dir>     same, with the directory attached
 #   --skills-dir <dir>  directory containing the skill folders (ddd, go,
-#                       pentest, qa) — e.g. <project>/.agents/skills or
+#                       pentest, qa, web) — e.g. <project>/.agents/skills or
 #                       ~/.agents/skills after `npx skills add
 #                       aristorinjuang/skills`, or this repo's root
 #   --list, --dry-run   print the source -> destination mapping, copy nothing
@@ -70,7 +70,7 @@ fi
 # .agents/skills (or .claude/skills), the current directory's, and finally
 # the global ~/.agents/skills (or ~/.claude/skills). A repo root passed
 # explicitly is adjusted to its skills/ subfolder below.
-has_commands() { [ -f "$1/pentest/commands/pentest.md" ] || [ -f "$1/qa/commands/smoke-test.md" ] || [ -f "$1/ddd/commands/ddd-extract.md" ] || [ -f "$1/go/commands/go-code-review.md" ]; }
+has_commands() { [ -f "$1/pentest/commands/pentest.md" ] || [ -f "$1/qa/commands/smoke-test.md" ] || [ -f "$1/ddd/commands/ddd-extract.md" ] || [ -f "$1/go/commands/go-code-review.md" ] || [ -f "$1/web/commands/web-ui-test.md" ]; }
 
 if [ -z "$SKILLS_DIR" ]; then
   CANDIDATES="$SCRIPT_DIR/../skills"
@@ -92,7 +92,7 @@ ${HOME:-}/.claude/skills"
   done < <(printf '%s\n' "$CANDIDATES")
   [ -n "$SKILLS_DIR" ] || SKILLS_DIR="$SCRIPT_DIR/../skills"
 fi
-if [ -f "$SKILLS_DIR/skills/pentest/commands/pentest.md" ] && [ ! -f "$SKILLS_DIR/pentest/commands/pentest.md" ]; then
+if { [ -f "$SKILLS_DIR/skills/pentest/commands/pentest.md" ] && [ ! -f "$SKILLS_DIR/pentest/commands/pentest.md" ]; } || { [ -f "$SKILLS_DIR/skills/web/commands/web-ui-test.md" ] && [ ! -f "$SKILLS_DIR/web/commands/web-ui-test.md" ]; }; then
   SKILLS_DIR="$SKILLS_DIR/skills"
 fi
 
@@ -102,7 +102,10 @@ go/commands/go-code-review.md go-code-review.md
 pentest/commands/pentest.md pentest.md
 qa/commands/smoke-test.md smoke-test.md
 qa/commands/sanity-test.md sanity-test.md
-qa/commands/regression-test.md regression-test.md"
+qa/commands/regression-test.md regression-test.md
+web/commands/web-ui-test.md web-ui-test.md
+web/commands/web-slicing.md web-slicing.md
+web/commands/web-improve-pagespeed.md web-improve-pagespeed.md"
 
 # Split the pairs into present (installable) and skipped (the skill carrying
 # that command is not installed under $SKILLS_DIR — a partial install, e.g.

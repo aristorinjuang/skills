@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Typography specimen</title>
+	<meta name="description" content="Base.css specimen: every element styled, no classes needed.">
+	<meta property="og:title" content="Typography specimen">
+	<meta property="og:description" content="Base.css specimen: every element styled, no classes needed.">
+	<meta property="og:type" content="website">
+	<meta name="twitter:card" content="summary">
+	<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230b5ed7'/%3E%3C/svg%3E">
+	<link rel="stylesheet" href="base.css">
+	<link rel="stylesheet" href="app.css">
+</head>
+<body>
+	<a class="skip-link" href="#main">Skip to content</a>
+
+	<header class="site-header">
+		<div class="container">
+			<a class="site-logo" href="#main">Specimen</a>
+			<nav class="nav" aria-label="Primary">
+				<a href="#typography">Typography</a>
+				<a href="#forms">Forms</a>
+				<a href="#media">Media</a>
+			</nav>
+		</div>
+	</header>
+
+	<main id="main">
+		<div class="container--narrow page-hero">
+			<h1>Typography specimen</h1>
+			<p>Raw, unclassed HTML already reads well with <code>base.css</code> alone. Classes in <code>app.css</code> only add brand and components.</p>
+		</div>
+
+		<article class="container--narrow flow" id="typography">
+			<h2>Headings &amp; body text</h2>
+			<p>A paragraph with <a href="https://example.com">a hyperlink</a>, <strong>strong text</strong>, <em>emphasis</em>, <code>inline code</code>, and <kbd>Ctrl + K</kbd>. Underlined by default, un-underlined on hover.</p>
+
+			<ul>
+				<li>Unordered list item one</li>
+				<li>Unordered item with a nested list
+					<ol>
+						<li>Nested ordered item</li>
+						<li>Second nested item</li>
+					</ol>
+				</li>
+				<li>Third item</li>
+			</ul>
+
+			<blockquote>
+				<p>A blockquote keeps its border, surface, and italic voice without any class.</p>
+			</blockquote>
+
+			<h3>Code block</h3>
+			<pre><code>const answer = 42;
+/* pre wraps long lines instead of pushing the page sideways */</code></pre>
+
+			<h3>Table</h3>
+			<div class="table-wrap">
+				<table>
+					<caption>Plans &amp; prices</caption>
+					<thead>
+						<tr>
+							<th scope="col">Plan</th>
+							<th scope="col" data-numeric>Price</th>
+							<th scope="col">Seats</th>
+						</tr>
+					</thead>
+					<tbody>
+						<tr>
+							<th scope="row">Starter</th>
+							<td data-numeric>$9</td>
+							<td>3</td>
+						</tr>
+						<tr>
+							<th scope="row">Team</th>
+							<td data-numeric>$29</td>
+							<td>Unlimited</td>
+						</tr>
+					</tbody>
+				</table>
+			</div>
+
+			<details>
+				<summary>Disclosure (native, no JavaScript)</summary>
+				<p>Details content. The chevron is a branded SVG mask in <code>base.css</code>, not the browser default marker.</p>
+			</details>
+
+			<hr>
+
+			<p>Small print: <small>fine print at text-sm</small>, H<sub>2</sub>O, x<sup>2</sup>, and a <mark>highlight</mark>.</p>
+		</article>
+
+		<section class="container--narrow" id="forms">
+			<h2>Forms &amp; buttons</h2>
+			<form method="post" action="#forms">
+				<div class="field">
+					<label class="form-label" for="name">Name</label>
+					<input class="form-control" id="name" name="name" type="text" placeholder="Ada Lovelace" autocomplete="name" required>
+					<p class="form-hint">Hint text under the control.</p>
+				</div>
+				<div class="field">
+					<label class="form-label" for="email">Email</label>
+					<input class="form-control" id="email" name="email" type="email" placeholder="ada@example.com" autocomplete="email" required>
+					<p class="form-error">Example error message.</p>
+				</div>
+				<div class="field">
+					<label class="form-label" for="plan">Plan</label>
+					<select class="form-control" id="plan" name="plan">
+						<option>Starter</option>
+						<option selected>Team</option>
+						<option>Enterprise</option>
+					</select>
+				</div>
+				<div class="field">
+					<label class="form-label" for="bio">Bio</label>
+					<textarea class="form-control" id="bio" name="bio" rows="3" placeholder="Tell the story&hellip;"></textarea>
+				</div>
+				<div class="field">
+					<label><input type="checkbox" name="agree" checked> I agree to the terms</label>
+				</div>
+				<div class="field">
+					<label><input type="radio" name="billing" value="monthly" checked> Monthly</label>
+					<label><input type="radio" name="billing" value="yearly"> Yearly</label>
+				</div>
+				<div class="cluster">
+					<button class="btn btn--primary" type="submit">Submit</button>
+					<button class="btn" type="button">Secondary</button>
+					<button class="btn btn--ghost" type="button">Ghost</button>
+					<button class="btn btn--danger" type="button" disabled>Disabled</button>
+				</div>
+			</form>
+
+			<div class="alert alert--error" role="alert">An error alert from app.css.</div>
+			<div class="alert alert--success">A success alert from app.css.</div>
+			<p><span class="badge">Starter</span> <a class="tag" href="#forms">team</a></p>
+		</section>
+
+		<section class="container--narrow" id="media">
+			<h2>Media &amp; icons</h2>
+			<p>Icons are one SVG family, inline or via sprite, sized in em and colored with <code>currentColor</code>:</p>
+			<p>
+				<svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 5l7 7-7 7" /></svg>
+				Arrow icon next to text &mdash; never an emoji, never a PNG, never an icon font.
+			</p>
+			<figure>
+				<!-- Replace srcset with real WebP renditions (scripts/to-webp.sh). -->
+				<picture>
+					<source srcset="data:image/webp;base64,UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA" type="image/webp">
+					<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" width="640" height="360" alt="Placeholder: replace with a WebP image at display size" loading="lazy">
+				</picture>
+				<figcaption>Figures keep captions typographic; images carry width and height so layout never shifts.</figcaption>
+			</figure>
+
+			<dialog id="specimen-dialog" aria-labelledby="dialog-title">
+				<h2 id="dialog-title">Native dialog</h2>
+				<p>The native <code>&lt;dialog&gt;</code> element, styled by base.css.</p>
+				<button class="btn btn--primary" type="button" data-close-dialog>Close</button>
+			</dialog>
+			<p><button class="btn" type="button" id="open-dialog">Open dialog</button></p>
+		</section>
+
+		<section class="posts-grid container" aria-label="Cards">
+			<article class="card">
+				<h3 class="card__title"><a href="#media">A card (molecule)</a></h3>
+				<p>Cards, fields, and pagination are molecules: atoms composed once, reused everywhere.</p>
+			</article>
+			<article class="card">
+				<h3 class="card__title"><a href="#forms">Another card</a></h3>
+				<p>Same component, same rhythm &mdash; consistency across pages is the point of the foundation.</p>
+			</article>
+		</section>
+
+		<nav class="pagination" aria-label="Pagination">
+			<a href="#main">&larr; Prev</a>
+			<span class="is-current" aria-current="page">1</span>
+			<a href="#main">2</a>
+			<a href="#main">Next &rarr;</a>
+		</nav>
+	</main>
+
+	<footer class="site-footer">
+		<div class="container">
+			<nav aria-label="Footer">
+				<a href="#typography">Typography</a>
+				<a href="#forms">Forms</a>
+				<a href="#media">Media</a>
+			</nav>
+			<p>&copy; Specimen. Built with base.css + app.css only.</p>
+		</div>
+	</footer>
+
+	<script src="app.js" defer></script>
+</body>
+</html>
