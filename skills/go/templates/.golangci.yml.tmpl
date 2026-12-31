@@ -1,9 +1,19 @@
 version: "2"
 
+# The go skill's lint gate. Every linter is either standard or earns its
+# line with the house rule or bug class it enforces; nothing is enabled
+# "just in case". Suppressions are per site and written down:
+#   //nolint:<linter> // why      (nolintlint rejects anything vaguer)
+#   // #nosec G204 -- why         (gosec)
+
 linters:
+  # errcheck, govet, ineffassign, staticcheck, unused.
+  default: standard
   enable:
+    # Modern Go, and stdlib constants over literals (style.md).
     - intrange
     - usestdlibvars
+    - copyloopvar
     # testpackage: every _test.go must live in the _test package, so private
     # code cannot be kept alive by in-package tests (the default `unused`
     # linter then flags private helpers only tests call).
@@ -11,9 +21,58 @@ linters:
     # dupl: duplicated code fails the lint (production files only — see the
     # exclusion below; table-driven tests are repetitive by design).
     - dupl
+    # Private code earns its name: unused parameters, dead return values
+    # (style.md, "Private helpers earn its name").
+    - unparam
+    # One receiver style per type, never mixed (style.md).
+    - recvcheck
+    # Wrap with %w, compare with errors.Is/AsType — never %v on an error,
+    # never == or a type assertion (style.md, "Errors and logging").
+    - errorlint
+    # Sentinels are ErrX; error types are XError.
+    - errname
+    # Every I/O call carries a context: bounded, cancellable (style.md).
+    - noctx
+    # Leaks: HTTP response bodies, sql.Rows/Stmt, rows.Err.
+    - bodyclose
+    - sqlclosecheck
+    - rowserrcheck
+    # Small bug classes with no false positives.
+    - asasalint
+    - durationcheck
+    # Test style (testing.md): testify assertion forms; t.Setenv/t.TempDir
+    # over os.Setenv/os.MkdirTemp.
+    - testifylint
+    - usetesting
+    # Security patterns — the lint form of the review's security pass. Fix
+    # the finding, or show the site is safe: `// #nosec G204 -- why`. Exclude
+    # a rule for the whole project only with an inventory and a rationale
+    # written here.
+    - gosec
+    # Every //nolint names its linter and says why; one that suppresses
+    # nothing anymore fails.
+    - nolintlint
   settings:
+    staticcheck:
+      # ST1003 (ID, URL, HTTP), ST1016 (one receiver name per type) and
+      # ST1020–ST1022 (godoc begins with the symbol's name) are the house
+      # naming rules, off by golangci-lint's default. ST1000 (mandatory
+      # package comment) stays off: not a house rule.
+      checks:
+        - all
+        - -ST1000
     dupl:
       threshold: 150
+    testifylint:
+      # require-error wants require.ErrorIs where the canonical table uses
+      # assert.ErrorIs after require.Error, so the remaining assertions still
+      # report. float-compare flags integers decoded from JSON as float64.
+      disable:
+        - require-error
+        - float-compare
+    nolintlint:
+      require-explanation: true
+      require-specific: true
     testpackage:
       # No exemptions: the defaults skip (export|internal)_test.go files and
       # allow in-package tests in package main — both contradict the
@@ -26,6 +85,36 @@ linters:
       allow-packages: ["no-such-package"]
   exclusions:
     rules:
+      # Tests are not production surface: fixtures and httptest servers are
+      # not security findings, a mock's return value has no body to close,
+      # table rows repeat by design. The test-style linters still run here.
       - path: _test\.go
         linters:
+          - bodyclose
           - dupl
+          - gosec
+          - noctx
+          - unparam
+      # Intentional duplication — twin aggregates, their repositories and
+      # handlers — is excluded by path, with the reason and the design doc,
+      # never by raising dupl's threshold. Delete the rule once the
+      # duplication is gone. Shape (copy with a reason):
+      # - path: internal/library/(location|property)\.go$
+      #   linters:
+      #     - dupl
+
+formatters:
+  # gofmt is the floor (tooling.md); gofumpt is a project-wide choice, not a
+  # default. Enabled here, `make lint` fails on unformatted files in CI —
+  # the CI template never ran `make fmt-check`.
+  enable:
+    - gofmt
+
+issues:
+  # Report everything: the defaults cap output at 50 issues per linter and 3
+  # identical ones, so "0 issues" could mean "capped".
+  max-issues-per-linter: 0
+  max-same-issues: 0
+  # Adopting an existing codebase? Ratchet instead of rewriting: add
+  # new-from-rev: <adoption-commit> so only new lines are gated
+  # (references/tooling.md, "Adopting into an existing project").

@@ -52,7 +52,7 @@ production Makefiles when this skill was written. Bump them one at a time and re
 
 | Tool | Purpose | Official module | Pinned example |
 |---|---|---|---|
-| golangci-lint | Aggregated lint (built-ins + `intrange`, `usestdlibvars`, …) | `github.com/golangci/golangci-lint/v2/cmd/golangci-lint` | `…@v2.14.0` |
+| golangci-lint | Aggregated lint: the standard set plus the house gate (`gosec`, `errorlint`, `unparam`, `testifylint`, … — `templates/.golangci.yml.tmpl`) | `github.com/golangci/golangci-lint/v2/cmd/golangci-lint` | `…@v2.14.0` |
 | modernize (standalone, pre-1.26 toolchains) | Same analyzers as `go fix`, for older Go | `golang.org/x/tools/go/analysis/passes/modernize/cmd/modernize` | `…@v0.54.0` |
 | govulncheck | Reachable-vulnerability scan of the module graph | `golang.org/x/vuln/cmd/govulncheck` | `…@v1.10.0` |
 | mockery | Generate `testify/mock` mocks from interfaces | `github.com/vektra/mockery/v3` | `…@v3.8.1` |
@@ -71,15 +71,44 @@ Notes that bite in practice:
   deprecated in favour of the `go/analysis/passes` path above and `go fix`.
   Older Makefiles that pin the old path still work; migrate when you next
   touch the pin.
-- `templates/.golangci.yml.tmpl` enables `testpackage` with no exemptions:
-  `skip-regexp: "^$"` skips nothing, and the `allow-packages` sentinel is
-  deliberately not a valid identifier (an empty list is ignored by the
-  config loader and would keep the linter's `main` default). Test files
-  must live in the `_test` package — which keeps the default `unused`
-  linter honest about private code (a private helper only an in-package
-  test calls would otherwise look used). `make test-pkg-check` (and
-  vendored stylecheck) enforce test placement in both directions without
-  golangci-lint. See `references/testing.md`.
+- `templates/.golangci.yml.tmpl` is the gate set, and every line in it says
+  which house rule or bug class it enforces: the five standard linters
+  (errcheck, govet, ineffassign, staticcheck, unused); `unparam`,
+  `recvcheck`, `errorlint`, `errname` and staticcheck's ST1003/ST1016/
+  ST1020–ST1022 for the style.md naming, receiver and error-wrapping
+  rules; `noctx`, `bodyclose`, `sqlclosecheck`, `rowserrcheck` for
+  bounded, leak-free I/O; `testifylint` and `usetesting` for the
+  testing.md forms; `gosec` as the lint form of the review's security
+  pass; `gofmt` as a formatter, so `make lint` fails on unformatted files
+  in CI. Output is uncapped (`max-issues-per-linter: 0`,
+  `max-same-issues: 0`): the defaults would let "0 issues" mean
+  "capped". In `_test.go` files `bodyclose`, `dupl`, `gosec`, `noctx` and
+  `unparam` are excluded — fixtures, mock returns and table rows are not
+  production surface — while the test-style linters still run there.
+  Suppressions are per site and written down: `//nolint:<linter> // why`
+  (`nolintlint` rejects a bare or unexplained directive, and one that
+  suppresses nothing anymore) and `// #nosec G204 -- why` for gosec;
+  exclude a gosec rule for the whole project only with an inventory and a
+  rationale in the config. After editing the file run
+  `golangci-lint config verify` — `run` silently ignores unknown keys.
+  `goconst` (repeated string literals → constants) is deliberately not
+  enabled: it is a project choice and noisy on adoption (45 findings on a
+  reviewed-clean adapter package).
+- `testpackage` is enabled with no exemptions: `skip-regexp: "^$"` skips
+  nothing, and the `allow-packages` sentinel is deliberately not a valid
+  identifier (an empty list is ignored by the config loader and would keep
+  the linter's `main` default). Test files must live in the `_test`
+  package — which keeps the default `unused` linter honest about private
+  code (a private helper only an in-package test calls would otherwise
+  look used). `make test-pkg-check` (and vendored stylecheck) enforce test
+  placement in both directions without golangci-lint. See
+  `references/testing.md`.
+- Two testifylint checkers are off because they contradict the canonical
+  table or flag correct code: `require-error` wants `require.ErrorIs`
+  where the table uses `assert.ErrorIs` after `require.Error`, so the
+  remaining assertions still report; `float-compare` flags integers
+  decoded from JSON as `float64`. `thelper` is not enabled for the same
+  reason — it demands `t.Helper()` inside the table's factory closures.
 - Keep the editor's gopls version equal to the gopls version the modernize
   pin was cut from, so editor suggestions and CI agree.
 - `gofumpt` is a style choice, not a requirement: `gofmt` is the floor.
@@ -113,7 +142,10 @@ machine: `actions/setup-go` with `go-version-file: go.mod`, then
 `make lint`, `make test`, `make vulncheck`. The race detector runs in CI on
 every push, which is why locally it is reserved for concurrency changes.
 
-Formatting in CI: `test -z "$(gofmt -l .)"` (add `gofumpt` only if adopted).
+Formatting in CI: `gofmt` is a golangci-lint formatter in the template
+config, so `make lint` already fails on unformatted files
+(`test -z "$(gofmt -l .)"` is the standalone check; add `gofumpt` only if
+adopted).
 
 This skill's own shell scripts are gated the same way — ShellCheck (via
 `go run`, no install) must be clean at style severity, and the failure
@@ -188,11 +220,13 @@ Adopt it as a ratchet, never a rewrite:
    from this skill, and counts of existing code below the *new* bars
    (multi-object files, in-package tests, oversized objects, duplicated
    blocks, stale tool pins). Apply nothing yet.
-2. **Gate new code immediately:** add `testpackage` + `dupl` to the
-   project's lint config with `issues.new-from-rev` set to the adoption
-   commit, so legacy findings stay hidden and every new line is fully
-   gated. Keep the project's checker/linters/Makefile — propose
-   additions, never overwrite config wholesale.
+2. **Gate new code immediately:** merge the template's `linters` block (at
+   minimum `testpackage`, `dupl`, `unparam`, `errorlint`, `gosec`,
+   `testifylint` and the staticcheck `checks`) into the project's lint
+   config with `issues.new-from-rev` set to the adoption commit, so legacy
+   findings stay hidden and every new line is fully gated. Keep the
+   project's checker/linters/Makefile — propose additions, never overwrite
+   config wholesale.
 3. **Ratchet the checker:** run stylecheck with `-max-objects=0` and
    `-legacy-tests` (in-package tests warn) until legacy files are split
    or migrated, then tighten to the defaults.
@@ -205,9 +239,16 @@ Adopt it as a ratchet, never a rewrite:
 
 ```yaml
 linters:
-  enable: [testpackage, dupl]   # merge into the project's existing config
+  # merge into the project's existing config: the template's enable list,
+  # settings and the _test.go exclusion rule (templates/.golangci.yml.tmpl)
+  enable: [testpackage, dupl, unparam, errorlint, gosec, testifylint]
+  settings:
+    staticcheck:
+      checks: [all, -ST1000]
 issues:
   new-from-rev: <adoption-commit-sha>
+  max-issues-per-linter: 0   # uncapped: "0 issues" must never mean "capped"
+  max-same-issues: 0
 ```
 
 ## What not to do

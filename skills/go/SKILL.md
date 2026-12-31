@@ -53,7 +53,7 @@ These exist because an agent should never silently change its human's machine or
 
 ## Adopting into an existing project
 
-Replace the project's written Go style with this one — as a ratchet: **(1)** report deltas and legacy counts (read-only); **(2)** gate new code now (`testpackage` + `dupl` with `issues.new-from-rev`; stylecheck `-max-objects=0 -legacy-tests` until migrated); **(3)** migrate files on touch; **(4)** repoint `AGENTS.md` style sections to `templates/agents-pointer.md.tmpl`. Detail: `references/tooling.md`.
+Replace the project's written Go style with this one — as a ratchet: **(1)** report deltas and legacy counts (read-only); **(2)** gate new code now (merge the template's lint gate — `templates/.golangci.yml.tmpl` — with `issues.new-from-rev`; stylecheck `-max-objects=0 -legacy-tests` until migrated); **(3)** migrate files on touch; **(4)** repoint `AGENTS.md` style sections to `templates/agents-pointer.md.tmpl`. Detail: `references/tooling.md`.
 
 ## New project
 

@@ -70,7 +70,7 @@ func (c *Checker) checkAST(file *ast.File, filename string) []Finding {
 	}
 	findings = append(findings, c.checkHelpersBeforePublic(file)...)
 	findings = append(findings, c.checkObjectsPerFile(file, filename)...)
-	findings = append(findings, c.checkMethodsPerObject(file, filename)...)
+	findings = append(findings, c.checkMethodsPerObject(file)...)
 	return findings
 }
 
@@ -221,7 +221,7 @@ func (c *Checker) checkObjectsPerFile(file *ast.File, filename string) []Finding
 // (private methods included): a signal to split it along responsibility
 // lines into collaborating objects, each in its own file — SOLID as a
 // response to size, not ceremony.
-func (c *Checker) checkMethodsPerObject(file *ast.File, filename string) []Finding {
+func (c *Checker) checkMethodsPerObject(file *ast.File) []Finding {
 	if c.MaxMethods <= 0 {
 		return nil
 	}
@@ -272,7 +272,7 @@ func (c *Checker) CheckSource(path string, src []byte) ([]Finding, error) {
 
 // CheckFile checks one .go file.
 func (c *Checker) CheckFile(path string) ([]Finding, error) {
-	src, err := os.ReadFile(path)
+	src, err := os.ReadFile(path) // #nosec G304 -- reads the project file it was asked to check
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", path, err)
 	}

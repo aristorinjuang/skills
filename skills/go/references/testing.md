@@ -179,6 +179,12 @@ fields** — diffs and muscle memory depend on it.
 - Ordered results: `assert.Equal`. Unordered (map-derived, registry dumps):
   `assert.ElementsMatch`. Lengths: `assert.Len`; emptiness: `assert.Empty`
   (matches both nil and empty — pick deliberately, see checklist).
+- `testifylint` enforces these forms in `make lint`: expected before actual,
+  `assert.Equal` over `assert.True(t, a == b)`, `ErrorIs` for sentinels,
+  `JSONEq` over encoded strings, no `require` inside http handlers. Its
+  `require-error` checker is off: the canonical `require.Error` →
+  `assert.ErrorIs` pair is deliberate, so the remaining assertions still
+  report.
 
 ## Mocks
 

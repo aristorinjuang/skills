@@ -18,7 +18,10 @@ Project-specific contract (fill in and keep in sync with the code):
 - **Architecture / where new code goes:** `<docs path or decision tree>`
 - **Exemplars:** one handler, one service, one `*_test.go` — read before editing
 - **Gates:** `make lint`, `make test`, `make vulncheck` must pass;
-  `make test-race` when touching concurrency
+  `make test-race` when touching concurrency. `make lint` includes
+  `gosec`: fix the finding, or annotate the site with
+  `// #nosec Gxxx -- why`; never disable a rule without a written
+  rationale in `.golangci.yml`
 - **Coverage:** business-logic (domain) packages target 100%
 - **Domain purity:** no serialization/persistence tags on domain structs —
   DTOs at the transport edge, adapter models in repositories, mappers between

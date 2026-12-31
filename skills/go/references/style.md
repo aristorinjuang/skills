@@ -154,8 +154,9 @@ func NewName(first, last string) (Name, error) {
   fields unexported and construct through validating constructors.
 - Package names are short, lowercase, no underscores, and do not stutter
   (`role.Service`, not `roles.RoleService`). Initialisms keep their case:
-  `ID`, `URL`, `HTTP`, `JSON`. No `utils`/`common`/`helpers` packages —
-  name a package by its responsibility.
+  `ID`, `URL`, `HTTP`, `JSON` (staticcheck ST1003 is on in the template
+  config, so `JobId` fails `make lint`). No `utils`/`common`/`helpers`
+  packages — name a package by its responsibility.
 - Locals carry domain names (`keyID`, `gross`, `attempt`), not
   placeholders (`data`, `result2`, `temp`, `obj`, `val`); very short names
   only for very small scopes.

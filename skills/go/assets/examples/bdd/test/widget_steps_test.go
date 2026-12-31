@@ -65,7 +65,7 @@ func registrationOutcome(ctx context.Context, status, fragment string) error {
 	lastErr := stateFrom(ctx).lastErr
 	if status == "succeeded" {
 		if lastErr != nil {
-			return fmt.Errorf("expected registration to succeed, got: %v", lastErr)
+			return fmt.Errorf("expected registration to succeed, got: %w", lastErr)
 		}
 		return nil
 	}
@@ -73,7 +73,7 @@ func registrationOutcome(ctx context.Context, status, fragment string) error {
 		return fmt.Errorf("expected registration to fail, but it succeeded")
 	}
 	if fragment != "" && !strings.Contains(lastErr.Error(), fragment) {
-		return fmt.Errorf("expected error containing %q, got: %v", fragment, lastErr)
+		return fmt.Errorf("expected error containing %q, got: %w", fragment, lastErr)
 	}
 	return nil
 }
@@ -82,7 +82,10 @@ func registrationOutcome(ctx context.Context, status, fragment string) error {
 func fetchedNamed(ctx context.Context, want string) error {
 	fetched := stateFrom(ctx).fetched
 	if fetched == nil {
-		return fmt.Errorf("expected a fetched widget named %q, got none (err: %v)", want, stateFrom(ctx).lastErr)
+		if err := stateFrom(ctx).lastErr; err != nil {
+			return fmt.Errorf("expected a fetched widget named %q, got none: %w", want, err)
+		}
+		return fmt.Errorf("expected a fetched widget named %q, got none", want)
 	}
 	if fetched.Name != want {
 		return fmt.Errorf("expected fetched widget %q, got %q", want, fetched.Name)
